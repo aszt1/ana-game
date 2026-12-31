@@ -1,0 +1,311 @@
+// ANA standalone server — plain Node.js, zero dependencies.
+// Free-host friendly (Render free tier): binds 0.0.0.0:$PORT, rooms kept in a
+// JSON file. On free hosts the filesystem is ephemeral, so rooms may be lost
+// on restart/redeploy; that is acceptable for short private games.
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { players, poolPlayers } = require('./public/players.js');
+const logic = require('./public/logic.js');
+
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const DATA_FILE = process.env.ANA_DATA_FILE || path.join(__dirname, 'data', 'rooms.json');
+const ROOM_TTL_MS = 7 * 24 * 60 * 60 * 1000;       // delete rooms older than 7 days
+const FINISHED_TTL_MS = 24 * 60 * 60 * 1000;      // delete finished rooms after 1 day
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no confusing chars
+
+let rooms = new Map();
+let lastCleanup = 0;
+const joinAttempts = new Map(); // ip -> [timestamps]
+
+function loadRooms() {
+  try {
+    const raw = fs.readFileSync(DATA_FILE, 'utf8');
+    rooms = new Map(Object.entries(JSON.parse(raw)));
+  } catch { rooms = new Map(); }
+}
+function saveRooms() {
+  try {
+    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+    const tmp = DATA_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(rooms)));
+    fs.renameSync(tmp, DATA_FILE);
+  } catch (e) { console.error('save failed:', e.message); }
+}
+function cleanupRooms(now) {
+  now = now || Date.now();
+  let removed = 0;
+  for (const [code, room] of rooms) {
+    const age = now - room.createdAt;
+    const finishedAge = room.finishedAt ? now - room.finishedAt : 0;
+    if (age > ROOM_TTL_MS || (room.finishedAt && finishedAge > FINISHED_TTL_MS)) {
+      rooms.delete(code); removed++;
+    }
+  }
+  if (removed) saveRooms();
+  lastCleanup = now;
+  return removed;
+}
+function maybeCleanup() {
+  if (Date.now() - lastCleanup > 60 * 60 * 1000) cleanupRooms();
+}
+
+function makeCode() {
+  let code;
+  do {
+    code = Array.from(crypto.randomBytes(8))
+      .map(b => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+  } while (rooms.has(code));
+  return code;
+}
+function makeToken() { return crypto.randomBytes(24).toString('hex'); }
+function hashToken(t) { return crypto.createHash('sha256').update(String(t)).digest('hex'); }
+function playerById(id) { return players.find(p => p.id === id); }
+
+function publicPlayer(p) {
+  return p ? { id: p.id, name: p.name, en: p.en, pos: p.pos, rating: p.rating, cat: p.cat, photo: p.photo } : null;
+}
+function roomView(room, viewerIdx) {
+  return {
+    code: room.code,
+    pool: room.pool,
+    budget: room.budget,
+    phase: room.phase, // waiting | auction | roundEnd | finished
+    round: room.round,
+    you: viewerIdx,
+    turn: room.turn,
+    currentBid: room.currentBid,
+    highBidder: room.highBidder,
+    star: publicPlayer(playerById(room.starId)),
+    lastRound: room.lastRound ? {
+      bought: publicPlayer(playerById(room.lastRound.boughtId)),
+      price: room.lastRound.price,
+      buyer: room.lastRound.buyer,
+      free: publicPlayer(playerById(room.lastRound.freeId)),
+      freeTo: room.lastRound.freeTo,
+    } : null,
+    result: room.result,
+    teams: room.teams.map(t => ({
+      name: t.name, formation: t.formation, money: t.money, spent: t.spent,
+      squad: t.squad.map(id => publicPlayer(playerById(id))),
+    })),
+  };
+}
+
+function newTeam(setup, budget) {
+  return {
+    name: String(setup.name || 'فريق').slice(0, 24),
+    formation: logic.FORMATIONS.includes(setup.formation) ? setup.formation : '1-2-1',
+    money: budget, spent: 0, squad: [], tokenHash: null,
+  };
+}
+function startRound(room) {
+  const pool = poolPlayers(room.pool);
+  const used = new Set(room.usedIds);
+  const star = logic.pickStar(pool, used);
+  room.starId = star.id;
+  room.usedIds.push(star.id);
+  room.currentBid = 0;
+  room.highBidder = null;
+  room.turn = room.round % 2 === 0 ? 0 : 1; // alternate who opens bidding
+  room.phase = 'auction';
+}
+function finishRound(room, buyerIdx, price) {
+  const pool = poolPlayers(room.pool);
+  const used = new Set(room.usedIds);
+  const free = logic.pickRandomFree(pool, used);
+  const freeTo = 1 - buyerIdx;
+  const buyer = room.teams[buyerIdx];
+  const paid = Math.min(price, buyer.money);
+  buyer.money -= paid; buyer.spent += paid;
+  buyer.squad.push(room.starId);
+  if (free) { room.teams[freeTo].squad.push(free.id); room.usedIds.push(free.id); }
+  room.lastRound = { boughtId: room.starId, price: paid, buyer: buyerIdx, freeId: free ? free.id : null, freeTo };
+  room.phase = 'roundEnd';
+  if (room.round >= 5) {
+    const a = room.teams[0].squad.map(playerById);
+    const b = room.teams[1].squad.map(playerById);
+    room.result = logic.matchResult(a, b);
+    room.finishedAt = Date.now();
+  }
+}
+function nextRound(room) {
+  if (room.round >= 5) { room.phase = 'finished'; return; }
+  room.round += 1;
+  room.lastRound = null;
+  startRound(room);
+}
+
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.end(body);
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > 16384) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => {
+      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); }
+      catch { reject(new Error('bad json')); }
+    });
+    req.on('error', reject);
+  });
+}
+function authPlayer(room, req) {
+  const token = req.headers['x-player-token'];
+  if (!token) return -1;
+  const h = hashToken(token);
+  return room.teams.findIndex(t => t.tokenHash && crypto.timingSafeEqual(Buffer.from(t.tokenHash), Buffer.from(h)));
+}
+function rateLimited(ip) {
+  const now = Date.now();
+  const list = (joinAttempts.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
+  list.push(now);
+  joinAttempts.set(ip, list);
+  return list.length > 30;
+}
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+function serveStatic(req, res, urlPath) {
+  let rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+  const file = path.normalize(path.join(PUBLIC_DIR, rel));
+  if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end('Forbidden'); }
+  fs.readFile(file, (err, data) => {
+    if (err) { // SPA fallback for /?room=CODE style links
+      return fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, html) => {
+        if (e2) { res.writeHead(404); return res.end('Not found'); }
+        res.writeHead(200, { 'Content-Type': MIME['.html'], 'X-Content-Type-Options': 'nosniff' });
+        res.end(html);
+      });
+    }
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'public, max-age=3600',
+    });
+    res.end(data);
+  });
+}
+
+async function handleApi(req, res, url) {
+  maybeCleanup();
+  const parts = url.pathname.split('/').filter(Boolean); // api, rooms, [code], [action]
+  if (parts[1] !== 'rooms') return sendJson(res, 404, { error: 'not found' });
+
+  // POST /api/rooms — create a private room. No endpoint lists rooms, ever.
+  if (req.method === 'POST' && parts.length === 2) {
+    const body = await readBody(req).catch(() => null);
+    if (!body) return sendJson(res, 400, { error: 'bad request' });
+    const budget = body.budget === 20 ? 20 : 25;
+    const pool = ['saudi','asia','europe','england','spain','italy','germany','france','random'].includes(body.pool) ? body.pool : 'random';
+    const code = makeCode();
+    const token = makeToken();
+    const host = newTeam(body, budget);
+    host.tokenHash = hashToken(token);
+    const room = {
+      code, pool, budget, phase: 'waiting', round: 1, turn: 0,
+      currentBid: 0, highBidder: null, starId: null, usedIds: [],
+      lastRound: null, result: null, createdAt: Date.now(), finishedAt: null,
+      teams: [host, newTeam({ name: '', formation: '1-2-1' }, budget)],
+    };
+    rooms.set(code, room); saveRooms();
+    return sendJson(res, 201, { code, token, room: roomView(room, 0) });
+  }
+
+  const code = String(parts[2] || '').toUpperCase();
+  const room = rooms.get(code);
+  const action = parts[3];
+
+  // POST /api/rooms/:code/join — only while waiting for the second player.
+  if (req.method === 'POST' && action === 'join') {
+    if (rateLimited(req.socket.remoteAddress || 'unknown')) return sendJson(res, 429, { error: 'محاولات كثيرة، انتظر شوي' });
+    if (!room) return sendJson(res, 404, { error: 'ما لقينا غرفة بهذا الكود' });
+    if (room.phase !== 'waiting') return sendJson(res, 409, { error: 'الغرفة بدأت أو امتلأت' });
+    const body = await readBody(req).catch(() => null);
+    if (!body) return sendJson(res, 400, { error: 'bad request' });
+    const token = makeToken();
+    const guest = newTeam(body, room.budget);
+    guest.tokenHash = hashToken(token);
+    room.teams[1] = guest;
+    startRound(room);
+    saveRooms();
+    return sendJson(res, 200, { code, token, room: roomView(room, 1) });
+  }
+
+  if (!room) return sendJson(res, 404, { error: 'not found' });
+  const me = authPlayer(room, req);
+  if (me === -1) return sendJson(res, 403, { error: 'forbidden' }); // no room data leaks
+
+  if (req.method === 'GET' && parts.length === 3) {
+    return sendJson(res, 200, { room: roomView(room, me) });
+  }
+  if (req.method === 'POST' && action === 'bid') {
+    const body = await readBody(req).catch(() => null);
+    if (!body) return sendJson(res, 400, { error: 'bad request' });
+    if (room.phase !== 'auction') return sendJson(res, 409, { error: 'مو وقت سوم' });
+    if (room.turn !== me) return sendJson(res, 409, { error: 'مو دورك' });
+    const amount = Math.floor(Number(body.amount));
+    if (!Number.isFinite(amount) || amount <= room.currentBid || amount > room.currentBid + 5) {
+      return sendJson(res, 400, { error: 'سومة غير صحيحة' });
+    }
+    if (amount > room.teams[me].money) return sendJson(res, 400, { error: 'ما عندك فلوس كفاية' });
+    room.currentBid = amount;
+    room.highBidder = me;
+    room.turn = 1 - me;
+    saveRooms();
+    return sendJson(res, 200, { room: roomView(room, me) });
+  }
+  if (req.method === 'POST' && action === 'pass') {
+    if (room.phase !== 'auction') return sendJson(res, 409, { error: 'مو وقت سوم' });
+    if (room.turn !== me) return sendJson(res, 409, { error: 'مو دورك' });
+    if (room.highBidder === null) {
+      // Nobody bid yet: the other player takes the star for 1 (or free if broke).
+      finishRound(room, 1 - me, 1);
+    } else {
+      finishRound(room, room.highBidder, room.currentBid);
+    }
+    saveRooms();
+    return sendJson(res, 200, { room: roomView(room, me) });
+  }
+  if (req.method === 'POST' && action === 'next') {
+    if (room.phase !== 'roundEnd') return sendJson(res, 409, { error: 'الجولة ما خلصت' });
+    nextRound(room);
+    saveRooms();
+    return sendJson(res, 200, { room: roomView(room, me) });
+  }
+  return sendJson(res, 404, { error: 'not found' });
+}
+
+function createServer() {
+  loadRooms();
+  cleanupRooms();
+  const timer = setInterval(cleanupRooms, 60 * 60 * 1000);
+  timer.unref();
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    try {
+      if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+      if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
+      return serveStatic(req, res, url.pathname);
+    } catch (e) {
+      console.error(e);
+      if (!res.headersSent) sendJson(res, 500, { error: 'server error' });
+    }
+  });
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  createServer().listen(port, '0.0.0.0', () => {
+    console.log(`ANA running on http://0.0.0.0:${port}`);
+  });
+}
+module.exports = { createServer, cleanupRooms, _rooms: () => rooms };

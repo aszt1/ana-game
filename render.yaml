@@ -1,0 +1,14 @@
+# Render Blueprint — free tier, no credit card.
+# Service name becomes the free subdomain: https://ana-game.onrender.com
+# (if taken, Render adds a suffix; you can rename the service).
+services:
+  - type: web
+    name: ana-game
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
