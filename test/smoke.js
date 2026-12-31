@@ -1,0 +1,149 @@
+'use strict';
+// Local smoke test: online room flow, privacy isolation, full match,
+// cleanup, and a full simulated match vs the computer logic.
+process.env.ANA_DATA_FILE = require('path').join(__dirname, 'tmp-rooms.json');
+const fs = require('fs');
+try { fs.unlinkSync(process.env.ANA_DATA_FILE); } catch {}
+const assert = require('assert');
+const { createServer, cleanupRooms, _rooms } = require('../server.js');
+const { players, poolPlayers } = require('../public/players.js');
+const L = require('../public/logic.js');
+
+async function main() {
+  // --- data checks ---
+  assert(players.length >= 250, 'need 250+ players, got ' + players.length);
+  assert.strictEqual(players.find(p => p.en === 'Lionel Messi').rating, 99);
+  assert.strictEqual(players.find(p => p.en === 'Neymar').rating, 94);
+  assert(players.find(p => p.en === 'Mohammad Noor'), 'Mohammad Noor exists');
+  for (const pool of ['saudi','asia','europe','england','spain','italy','germany','france','random']) {
+    assert(poolPlayers(pool).length >= 20, pool + ' pool too small: ' + poolPlayers(pool).length);
+  }
+  // --- result logic: stronger always wins, tie draws ---
+  const sq = r => Array.from({ length: 5 }, () => ({ rating: r }));
+  assert.strictEqual(L.matchResult(sq(90.2), sq(90)).winner, 0);
+  assert.deepStrictEqual(
+    (({ goalsA, goalsB }) => [goalsA, goalsB])(L.matchResult(sq(90.2), sq(90))), [2, 1]);
+  assert.strictEqual(L.matchResult(sq(90), sq(90)).winner, null);
+  assert.deepStrictEqual(
+    (({ goalsA, goalsB }) => [goalsA, goalsB])(L.matchResult(sq(93), sq(90))), [3, 1]);
+  assert.deepStrictEqual(
+    (({ goalsA, goalsB }) => [goalsA, goalsB])(L.matchResult(sq(95), sq(85))), [7, 0]);
+
+  // --- full simulated match vs computer (client logic) ---
+  {
+    const pool = poolPlayers('random');
+    const used = new Set();
+    const teams = [{ money: 25, squad: [] }, { money: 25, squad: [] }];
+    for (let round = 1; round <= 5; round++) {
+      const star = L.pickStar(pool, used); used.add(star.id);
+      let bid = 0, high = null, turn = round % 2 ? 0 : 1, guard = 0;
+      while (guard++ < 100) {
+        const d = turn === 1
+          ? L.aiDecision({ star, currentBid: bid, money: teams[1].money, roundsLeft: 6 - round })
+          : (bid < 3 && bid + 1 <= teams[0].money ? { action: 'bid', amount: bid + 1 } : { action: 'pass' });
+        if (d.action === 'pass') break;
+        bid = d.amount; high = turn; turn = 1 - turn;
+      }
+      const buyer = high === null ? 1 - turn : high;
+      const price = Math.min(high === null ? 1 : bid, teams[buyer].money);
+      teams[buyer].money -= price; teams[buyer].squad.push(star);
+      const free = L.pickRandomFree(pool, used); used.add(free.id);
+      teams[1 - buyer].squad.push(free);
+      assert(teams.every(t => t.money >= 0), 'money went negative');
+    }
+    assert.strictEqual(teams[0].squad.length, 5);
+    assert.strictEqual(teams[1].squad.length, 5);
+    const res = L.matchResult(teams[0].squad, teams[1].squad);
+    console.log('vs computer simulation:', res);
+  }
+
+  // --- online room flow over HTTP ---
+  const server = createServer();
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = async (method, path, body, token) => {
+    const res = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Player-Token': token } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  };
+  try {
+    const home = await fetch(base + '/');
+    assert.strictEqual(home.status, 200);
+    assert((await home.text()).includes('ANA'));
+
+    const created = await call('POST', '/api/rooms', { name: 'آسر', formation: '1-2-1', pool: 'saudi', budget: 25 });
+    assert.strictEqual(created.status, 201);
+    const { code, token: hostToken } = created.data;
+    assert.strictEqual(code.length, 8);
+    assert.strictEqual(created.data.room.phase, 'waiting');
+
+    // Privacy: no list endpoint, no data without/with wrong token.
+    assert.strictEqual((await call('GET', '/api/rooms')).status, 404);
+    assert.strictEqual((await call('GET', `/api/rooms/${code}`)).status, 403);
+    const wrong = await call('GET', `/api/rooms/${code}`, null, 'deadbeef'.repeat(6));
+    assert.strictEqual(wrong.status, 403);
+    assert(!JSON.stringify(wrong.data).includes('آسر'), 'room data leaked to wrong token');
+
+    const joined = await call('POST', `/api/rooms/${code}/join`, { name: 'حسن', formation: '2-1-1' });
+    assert.strictEqual(joined.status, 200);
+    const guestToken = joined.data.token;
+    let room = joined.data.room;
+    assert.strictEqual(room.phase, 'auction');
+    assert(room.star && room.star.name, 'star presented');
+
+    // A third person cannot join a started room.
+    assert.strictEqual((await call('POST', `/api/rooms/${code}/join`, { name: 'ثالث' })).status, 409);
+
+    // Play all 5 rounds: opener bids 2, other passes; then next.
+    const tokens = [hostToken, guestToken];
+    for (let round = 1; round <= 5; round++) {
+      let view = (await call('GET', `/api/rooms/${code}`, null, hostToken)).data.room;
+      assert.strictEqual(view.phase, 'auction');
+      const opener = view.turn;
+      const bid = await call('POST', `/api/rooms/${code}/bid`, { amount: 2 }, tokens[opener]);
+      assert.strictEqual(bid.status, 200, JSON.stringify(bid.data));
+      // Out-of-turn bid is rejected.
+      assert.strictEqual((await call('POST', `/api/rooms/${code}/bid`, { amount: 3 }, tokens[opener])).status, 409);
+      const passed = await call('POST', `/api/rooms/${code}/pass`, {}, tokens[1 - opener]);
+      assert.strictEqual(passed.status, 200);
+      room = passed.data.room;
+      assert.strictEqual(room.phase, 'roundEnd');
+      assert(room.lastRound.bought && room.lastRound.free, 'both round cards present');
+      assert.strictEqual(room.lastRound.price, 2);
+      assert.strictEqual(room.teams[0].squad.length, round);
+      assert.strictEqual(room.teams[1].squad.length, round);
+      assert(room.teams.every(t => t.money >= 0));
+      const nxt = await call('POST', `/api/rooms/${code}/next`, {}, hostToken);
+      assert.strictEqual(nxt.status, 200);
+      room = nxt.data.room;
+    }
+    assert.strictEqual(room.phase, 'finished');
+    assert(room.result && typeof room.result.strengthA === 'number');
+    const stronger = room.result.strengthA === room.result.strengthB ? null
+      : (room.result.strengthA > room.result.strengthB ? 0 : 1);
+    assert.strictEqual(room.result.winner, stronger, 'stronger must win');
+    console.log('online match result:', room.result,
+      room.teams.map(t => `${t.name} money=${t.money} spent=${t.spent}`).join(' | '));
+
+    // Second room isolation: its token cannot read the first room.
+    const other = await call('POST', '/api/rooms', { name: 'غرفة ثانية', pool: 'random', budget: 20 });
+    assert.strictEqual((await call('GET', `/api/rooms/${code}`, null, other.data.token)).status, 403);
+
+    // Cleanup: age the other room past 7 days, finished room past 1 day.
+    const roomsMap = _rooms();
+    roomsMap.get(other.data.code).createdAt = Date.now() - 8 * 24 * 3600 * 1000;
+    roomsMap.get(code).finishedAt = Date.now() - 2 * 24 * 3600 * 1000;
+    const removed = cleanupRooms();
+    assert.strictEqual(removed, 2);
+    assert.strictEqual(roomsMap.size, 0);
+    console.log('cleanup removed', removed, 'rooms; remaining', roomsMap.size);
+  } finally {
+    server.close();
+    try { fs.unlinkSync(process.env.ANA_DATA_FILE); } catch {}
+  }
+  console.log('ALL TESTS PASSED — players:', players.length);
+}
+main().catch(e => { console.error('TEST FAILED:', e); process.exit(1); });
