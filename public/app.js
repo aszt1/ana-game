@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = 18; // bump with every publish; shown as النسخة 18 and
+const APP_VERSION = 19; // bump with every publish; shown as النسخة 19 and
 // compared with /api/version so home-screen installs update themselves.
 const { players, categories, pools, poolPlayers } = window.ANA_PLAYERS;
 const ITEMS = window.ANA_ITEMS;
@@ -73,42 +73,22 @@ const ANA_LOGO = `
   <circle cx="316" cy="154" r="3.2" fill="#f5c542"/>
 </svg>`;
 
-// Each game has its own logo; ANA above remains the platform's official
-// logo. The auction logo keeps the ANA logo's spirit (gold star, thin
-// circle, yellow-to-green swoosh and gold dot) with «مزاد النجوم» written
-// where the ANA letters were. `uid` keeps gradient ids unique when the
-// same logo appears twice on one screen (card + info sheet).
-function auctionLogoClassic(uid) {
-  return `
-<svg viewBox="0 0 440 272" role="img" aria-label="مزاد النجوم">
-  <defs>
-    <linearGradient id="aucGold-${uid}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffe45c"/><stop offset="1" stop-color="#f5a623"/>
-    </linearGradient>
-    <linearGradient id="aucLine-${uid}" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#f5c542"/><stop offset="1" stop-color="#2fbf71"/>
-    </linearGradient>
-  </defs>
-  <circle cx="220" cy="132" r="112" fill="rgba(0,0,0,.16)" stroke="rgba(255,255,255,.42)" stroke-width="3"/>
-  <polygon points="220,12 230,38 258,39 236,56 244,83 220,67 196,83 204,56 182,39 210,38" fill="#f5c542" stroke="rgba(0,0,0,.25)" stroke-width="2" stroke-linejoin="round"/>
-  <text x="220" y="142" text-anchor="middle" font-family="'IBM Plex Sans Arabic',system-ui,sans-serif" font-size="68" font-weight="800" fill="#ffffff" stroke="rgba(4,40,20,.55)" stroke-width="7" paint-order="stroke" stroke-linejoin="round">مزاد</text>
-  <text x="220" y="202" text-anchor="middle" font-family="'IBM Plex Sans Arabic',system-ui,sans-serif" font-size="72" font-weight="800" fill="url(#aucGold-${uid})" stroke="rgba(4,40,20,.55)" stroke-width="7" paint-order="stroke" stroke-linejoin="round">النجوم</text>
-  <path d="M52 240 Q220 266 384 236" fill="none" stroke="url(#aucLine-${uid})" stroke-width="9" stroke-linecap="round"/>
-  <circle cx="406" cy="234" r="12" fill="none" stroke="#f5c542" stroke-width="5"/>
-  <circle cx="406" cy="234" r="4" fill="#f5c542"/>
-</svg>`;
-}
+// Platform logo: Asir's own «ألعاب ANA» artwork (green controller +
+// ألعاب + ANA, white/green N, swoosh, gold star) with the black brush
+// background removed to real transparency, so it blends into the page
+// background instead of looking like a pasted picture.
+const PLATFORM_LOGO = `<img class="platform-logo-img" src="assets/ana-games-logo-light.webp?v=19" alt="ألعاب ANA" width="1054" height="248">`;
 
 // Asir's supplied «مزاد النجوم» artwork, used as-is (cropped/compressed
 // only) on the platform card + its info sheet. Inside the auction game
-// nothing changes (auctionLogoClassic above stays there).
+// the ANA logo is back on top, like before (v19).
 function auctionLogo() {
-  return `<img class="auction-logo-img" src="auction-logo.jpg?v=18" alt="مزاد النجوم" width="900" height="649">`;
+  return `<img class="auction-logo-img" src="auction-logo.jpg?v=19" alt="مزاد النجوم" width="900" height="649">`;
 }
 
 function squaresLogo() {
   // Asir's supplied artwork, used as-is (cropped/compressed only).
-  return `<img class="squares-logo-img" src="squares-logo.jpg?v=18" alt="${esc(SQUARES_NAME)}" width="900" height="784">`;
+  return `<img class="squares-logo-img" src="squares-logo.jpg?v=19" alt="${esc(SQUARES_NAME)}" width="900" height="784">`;
 }
 
 const ICONS = {
@@ -356,14 +336,21 @@ function gameInfoSheet() {
        <p>الأطوار: <b>كورة</b> بدورياتها، أو <b>مدن ومعالم</b>، أو <b>بحر</b>. العب مع صديقك من جهازه، أو نفس الجهاز، أو ضد الكمبيوتر.</p>`
     : `<p>تختارون <b>5 أنواع أسئلة</b>، وكل فريق يختار <b>اسم فريقه ولونه</b> من 10 ألوان، وما يقدر الفريقان يختارون نفس اللون.</p>
        <p>اللوحة 25 مربعًا مرقمة بس: <b>ما أحد يعرف وش داخل الرقم</b>، تختار وحظك. اللوحة تنبني من تحت، فما تاخذ مربعًا إلا إذا اللي تحته مأخوذ.</p>
-       <p>الفريقان يجاوبون <b>نفس السؤال</b> بالتناوب من يبدأ، وكل فريق بوقته. الجواب الصح يعطي <b>نقطة</b>، والمربع لصاحب أول جواب صح. وإذا الاثنين غلط، يجي سؤال جديد لنفس المربع.</p>
+       <p>يطلع السؤال <b>في النص</b>، والفريقان يجاوبون <b>بصوتهم</b> نفس السؤال بالتناوب من يبدأ، وكل فريق بوقته. بعدها تضغطون <b>إظهار الإجابة</b>، واللي جاوب صح تضغطون <b>اسم فريقه</b> فياخذ المربع ونقطة. وإذا الاثنين غلط، يجي سؤال جديد لنفس المربع.</p>
        <p><b>أكشن كارد</b> تحت اللوحة، كل كرت مرة وحدة لكل فريق: خيارات بـ2، تغيير سؤال بـ4، أخذ مربع الخصم بـ6. ما تنختار إلا <b>قبل اختيار الرقم</b>، وفقط من الفريق اللي بيبدأ هذا المربع.</p>
        <p>اللي يكمل <b>خط 5</b> أفقي أو عمودي أو مائل يفوز.</p>`;
+  // Card tags live inside the ؟ sheet now (Asir: «شيل فريقان والباقي
+  // وخلها جوت التعجب»), as chips under the game logo.
+  const teamsIcon = '<svg class="plat-teams-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.1"/><circle cx="16.5" cy="8" r="3.1"/><path d="M3.8 19.2c.6-2.7 2.1-4.1 4.2-4.1s3.6 1.4 4.2 4.1M12.3 19.2c.6-2.7 2.1-4.1 4.2-4.1s3.6 1.4 4.2 4.1"/></svg>';
+  const tags = isAuction
+    ? `<span>${teamsIcon}فريقان</span><span>مزاد</span><span>كورة ومدن وبحر</span>`
+    : `<span>${teamsIcon}فريقان</span><span>أسئلة</span><span>أكشن كارد</span>`;
   return `<div class="info-overlay" onclick="if(event.target===this)closeGameInfo()">
     <div class="info-sheet" role="dialog" aria-label="شرح ${title}">
       <button class="info-close" onclick="closeGameInfo()" aria-label="إغلاق">✕</button>
       <div class="info-logo">${isAuction ? auctionLogo('info') : squaresLogo()}</div>
       <h2 class="sr-only">${title}</h2>
+      <div class="info-tags">${tags}</div>
       ${body}
       <button class="primary" onclick="closeGameInfo()">فهمت</button>
     </div>
@@ -377,34 +364,44 @@ function renderPlatform() {
   document.body.dataset.platform = '1';
   stopPoll();
   game = null; online = null; sqState = null; errorMsg = ''; joinScreen = false; joinPreview = null;
-  const stars = Array.from({ length: 14 }, (_, i) =>
-    `<span class="pat-star" style="inset-inline-start:${(i * 37) % 92}%;top:${(i * 53) % 78}%">★</span>`).join('');
-  const nums = [1, 7, 13, 19, 25, 3, 11, 17, 23, 5].map((n, i) =>
-    `<span class="pat-num" style="inset-inline-start:${(i * 41) % 90}%;top:${(i * 47) % 76}%">${n}</span>`).join('');
+  // Same menu as v11 (Asir: «حلو») with his corrections: no tag pills
+  // on the cards (they moved inside the ؟ sheet), a nicer glossy gold
+  // ؟ button, and ابدأ اللعب + ؟ at the TOP of each card above the game
+  // logo instead of below it («عشان فرق عن لمه»).
+  const playIcon = '<svg class="plat-play-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M10 8.2v7.6L16.4 12 10 8.2Z"/></svg>';
+  const infoIcon = '<span class="plat-info-mark" aria-hidden="true">؟</span>';
   app.innerHTML = `
   <div class="platform">
     <header class="platform-bar">
-      <span class="platform-brand"><span class="brand-logo">${ANA_LOGO}</span><span class="brand-text">ألعاب</span></span>
+      <div class="platform-logo">${PLATFORM_LOGO}</div>
       <span class="platform-count">لعبتان</span>
     </header>
     <section class="big-game game-auction">
-      <div class="big-game-pattern" aria-hidden="true">${stars}</div>
-      <div class="game-logo logo-auction">${auctionLogo('card')}</div>
-      <div class="big-game-actions">
-        <button class="start-play" onclick="renderHome()">${ICONS.gamepad}<span>ابدأ اللعب</span></button>
-        <button class="info-btn" onclick="openGameInfo('auction')" aria-label="شرح مزاد النجوم">${ICONS.info}</button>
+      <div class="big-game-pattern" aria-hidden="true">
+        <span class="pat-star" style="top:18px;inset-inline-start:26px">★</span>
+        <span class="pat-star" style="top:34px;inset-inline-end:34px;font-size:38px">★</span>
+        <span class="pat-star" style="bottom:96px;inset-inline-start:18px;font-size:24px">★</span>
+        <span class="pat-star" style="bottom:118px;inset-inline-end:22px">★</span>
       </div>
-      <div class="big-game-tags"><span>${ICONS.users} فريقان</span><span>مزاد</span><span>كورة ومدن وبحر</span></div>
+      <div class="big-game-actions">
+        <button class="start-play" onclick="renderHome()" aria-label="ابدأ اللعب: مزاد النجوم">${playIcon}<span>ابدأ اللعب</span></button>
+        <button class="info-btn" onclick="openGameInfo('auction')" aria-label="طريقة لعب مزاد النجوم">${infoIcon}</button>
+      </div>
+      <div class="game-logo logo-auction">${auctionLogo()}</div>
     </section>
     <section class="big-game game-squares">
       <span class="new-badge">جديد</span>
-      <div class="big-game-pattern" aria-hidden="true">${nums}</div>
-      <div class="game-logo logo-squares">${squaresLogo()}</div>
-      <div class="big-game-actions">
-        <button class="start-play" onclick="renderSquaresHome()">${ICONS.gamepad}<span>ابدأ اللعب</span></button>
-        <button class="info-btn" onclick="openGameInfo('squares')" aria-label="شرح ${SQUARES_NAME}">${ICONS.info}</button>
+      <div class="big-game-pattern" aria-hidden="true">
+        <span class="pat-num" style="top:16px;inset-inline-start:24px">1</span>
+        <span class="pat-num" style="top:26px;inset-inline-end:30px">7</span>
+        <span class="pat-num" style="bottom:104px;inset-inline-start:18px;font-size:28px">3</span>
+        <span class="pat-num" style="bottom:122px;inset-inline-end:20px;font-size:28px">8</span>
       </div>
-      <div class="big-game-tags"><span>${ICONS.users} فريقان</span><span>أسئلة</span><span>أكشن كارد</span></div>
+      <div class="big-game-actions">
+        <button class="start-play" onclick="renderSquaresHome()" aria-label="ابدأ اللعب: ${SQUARES_NAME}">${playIcon}<span>ابدأ اللعب</span></button>
+        <button class="info-btn" onclick="openGameInfo('squares')" aria-label="طريقة لعب ${SQUARES_NAME}">${infoIcon}</button>
+      </div>
+      <div class="game-logo logo-squares">${squaresLogo()}</div>
     </section>
     ${gameInfoSheet()}
   </div>`;
@@ -419,7 +416,7 @@ function renderHome() {
   app.innerHTML = `
   <div class="home">
     <button class="ghost back-platform" onclick="renderPlatform()">رجوع للمنصة</button>
-    <div class="game-entry-logo entry-auction">${auctionLogoClassic('home')}</div>
+    <div class="game-entry-logo entry-auction">${ANA_LOGO}</div>
     <p class="home-sub">سوم على النجم وكوّن فريقك أو مدينتك من خمسة، واللي يخسر المزاد ياخذ واحد عشوائي مجانًا</p>
     <div class="steps">
       <div class="step"><span class="step-num">1</span><span class="step-icon">${ICONS.globe}</span><span>اختر الطور</span></div>
@@ -464,7 +461,7 @@ window.renderFriend = () => {
   mode = 'online'; joinScreen = false; errorMsg = '';
   app.innerHTML = `
   <div class="home">
-    <div class="game-entry-logo entry-auction small">${auctionLogoClassic('friend')}</div>
+    <div class="game-entry-logo entry-auction small">${ANA_LOGO}</div>
     <p class="home-title">العب مع صديقك</p>
     <p class="home-sub">أنشئ غرفة وخلّ صاحبك يدخلها، أو ادخل غرفة صاحبك بالكود أو الباركود</p>
     <button class="create-btn" onclick="chooseMode('online')">
@@ -1098,7 +1095,6 @@ let sqSetup = {
 if (sqSetup.colors[0] === sqSetup.colors[1]) sqSetup.colors[1] = sqSetup.colors[0] === 'red' ? 'blue' : 'red';
 let joinColor = null; // guest's own colour pick on the join screen
 let sqSteal = false;
-let sqDraft = '';
 let sqTimerInt = null;
 let sqSubmitting = false;
 const SQ_CAT_ICONS = {
@@ -1206,6 +1202,15 @@ const sqDot = colorId => {
   return `<span class="sq-dot" style="background:${c.hex}"></span>`;
 };
 
+// Rich glossy 3D picture for each question category (v19 redo):
+// generated artwork in-repo, no text in the images.
+function catArt(id) {
+  // Rich glossy 3D picture per category (generated artwork, no text).
+  const known = ['general','medicine','math','sports','proverbs','seerah','capitals','maps','history','cars'];
+  const file = known.includes(id) ? id : 'general';
+  return `<img class="sq-cat-art" src="assets/cat-${file}.webp?v=19" alt="" width="440" height="343" loading="lazy">`;
+}
+
 function renderSquaresSetup() {
   applySquaresTheme();
   const onlineCreate = sqMode === 'online';
@@ -1242,7 +1247,7 @@ function renderSquaresSetup() {
         const sel = sqSetup.cats.includes(c.id);
         return `<button class="sq-cat-card ${sel ? 'selected' : ''}" style="--strip:${c.color}" onclick="sqToggleCat('${c.id}')" aria-pressed="${sel}">
           ${sel ? CHECK_BADGE : ''}
-          <span class="sq-cat-logo" style="background:linear-gradient(150deg,${c.color},${c.color}cc)">${ICONS[SQ_CAT_ICONS[c.id]]}</span>
+          <span class="sq-cat-pic">${catArt(c.id)}</span>
           <span class="sq-cat-name">${esc(c.label)}</span>
         </button>`;
       }).join('')}</div>
@@ -1263,7 +1268,7 @@ window.sqStart = async () => {
       colors: sqSetup.colors,
       times: sqSetup.times, categories: sqSetup.cats,
     }, QBANK);
-    sqSteal = false; sqDraft = '';
+    sqSteal = false;
     return renderSquares();
   }
   try {
@@ -1276,7 +1281,7 @@ window.sqStart = async () => {
     online = { code: data.code, token: data.token, poll: null };
     try { localStorage.setItem('ana-token-' + data.code, data.token); } catch { /* ignore */ }
     game = data.room;
-    sqSteal = false; sqDraft = '';
+    sqSteal = false;
     renderGame(); startPoll();
   } catch (e) { errorMsg = e.message; renderSquaresSetup(); }
 };
@@ -1324,9 +1329,12 @@ function sqView() {
   return game;
 }
 function sqActor(v) {
-  // Who may act now: chooser in choose phase, answerer in answer phase.
+  // Who may act now: chooser, then each answerer in turn. Revealing
+  // and adjudication (team name / both-wrong) belong to the room
+  // host online; on the same device either player presses them.
   if (v.phase === 'choose') return v.starter;
   if (v.phase === 'answer') return v.turn;
+  if (v.phase === 'awaitReveal' || v.phase === 'reveal') return 0;
   return null;
 }
 function sqCanAct(v) {
@@ -1343,9 +1351,10 @@ async function sqAct(action, payload) {
     if (sqState) {
       const now = Date.now();
       if (action === 'choose') SQ.chooseCell(sqState, QBANK, sqState.starter, payload.cell, now);
-      else if (action === 'answer') SQ.submitAnswer(sqState, sqState.turn, payload.text, now);
-      else if (action === 'verdict') SQ.setVerdict(sqState, payload.team, payload.correct);
-      else if (action === 'confirm') SQ.confirmReveal(sqState, QBANK, now);
+      else if (action === 'done') SQ.finishAnswering(sqState, sqState.turn, now);
+      else if (action === 'reveal') SQ.revealAnswer(sqState);
+      else if (action === 'award') SQ.awardSquare(sqState, payload.team, now);
+      else if (action === 'bothWrong') SQ.bothWrong(sqState, QBANK, now);
       else if (action === 'options') SQ.useOptions(sqState, sqState.starter);
       else if (action === 'change') SQ.useChange(sqState, QBANK, sqState.starter, now);
       else if (action === 'unarm') SQ.disarmCard(sqState, sqState.starter);
@@ -1354,7 +1363,6 @@ async function sqAct(action, payload) {
       game = (await api(`/api/rooms/${online.code}/sq`, { body: { action, ...payload } })).room;
     }
     if (action !== 'options' && action !== 'change' && action !== 'unarm') sqSteal = false;
-    if (action === 'answer' || action === 'choose' || action === 'confirm') sqDraft = '';
   } catch (e) {
     alert(e.message);
   } finally {
@@ -1368,11 +1376,12 @@ window.sqCell = cell => {
   if (sqSteal) return sqAct('steal', { cell });
   if (v.phase === 'choose') return sqAct('choose', { cell });
 };
-window.sqSubmit = () => {
-  const el = document.getElementById('sqAnswer');
-  sqAct('answer', { text: el ? el.value : sqDraft });
-};
-window.sqPickChoice = text => sqAct('answer', { text });
+// Verbal flow: «جاوبت» ends my turn, then إظهار الإجابة, then the
+// winning team's name (in its colour) takes the square.
+window.sqDone = () => sqAct('done', {});
+window.sqReveal = () => sqAct('reveal', {});
+window.sqAward = team => sqAct('award', { team });
+window.sqBothWrong = () => sqAct('bothWrong', {});
 window.sqCard = card => {
   const v = sqView();
   if (!v || v.phase !== 'choose' || !sqCanAct(v)) return;
@@ -1381,8 +1390,6 @@ window.sqCard = card => {
   if (v.pendingCard && v.pendingCard.card === card) return sqAct('unarm', {});
   sqAct(card, {});
 };
-window.sqVerdict = (team, correct) => sqAct('verdict', { team, correct });
-window.sqConfirm = () => sqAct('confirm', {});
 
 function sqTeamBox(v, i) {
   const t = v.teams[i];
@@ -1477,14 +1484,74 @@ function sqEventLine(v) {
   return '';
 }
 
+// Question modal (v19): choosing a square opens the question in the
+// CENTER over the board. No typing — teams answer out loud on their
+// own timers, then «إظهار الإجابة», then press the winning team's
+// name in its colour to give them the square.
+function sqQuestionModal(v) {
+  if (!v.question) return '';
+  if (!['answer', 'awaitReveal', 'reveal'].includes(v.phase)) return '';
+  const cat = sqCatMeta(v.question.cat);
+  const mine = sqCanAct(v);
+  const hostOnly = !sqState && v.you !== 0;
+  let body = '';
+  if (v.phase === 'answer') {
+    const turnTeam = v.teams[v.turn];
+    const first = v.answers[v.starter];
+    const isSecond = v.turn !== v.starter;
+    body = `
+      <div class="sq-timer-wrap">
+        <div class="sq-timer-ring" id="sqTimerRing"><span id="sqTimerNum"></span></div>
+        <div class="sq-timer-side">
+          <div class="sq-timer"><div class="sq-timer-bar" id="sqTimerBar"></div></div>
+          <p class="sq-timer-num">دور <b style="color:${SQ.colorMeta(turnTeam.color).hex}">${esc(turnTeam.name)}</b> يجاوب بصوته${first ? ` · ${esc(v.teams[v.starter].name)} جاوب خلاص` : ''}</p>
+        </div>
+      </div>
+      ${v.choices ? `<p class="sq-choices-title">خياراتك:</p><div class="sq-choices">${v.choices.map(c =>
+        `<span class="sq-choice">${esc(c)}</span>`).join('')}</div>` : ''}
+      ${mine
+        ? `<button class="primary sq-done-btn" onclick="sqDone()">${isSecond ? 'جاوبت' : 'جاوبت، دور ' + esc(v.teams[1 - v.turn].name)}</button>
+           <p class="sq-modal-note">جاوب بصوتك قبل ما يخلص وقتك، وما تقدر تقول نفس جواب الفريق الثاني</p>`
+        : `<div class="spinner"></div><p class="sq-modal-note">ننتظر ${esc(turnTeam.name)} يجاوب…</p>`}`;
+  } else if (v.phase === 'awaitReveal') {
+    body = `
+      <p class="sq-modal-note big">جاوب الفريقان بصوتهم</p>
+      ${hostOnly
+        ? '<div class="spinner"></div><p class="sq-modal-note">ننتظر صاحب الغرفة يظهر الإجابة…</p>'
+        : '<button class="primary sq-done-btn" onclick="sqReveal()">إظهار الإجابة</button>'}`;
+  } else if (v.phase === 'reveal') {
+    body = `
+      <p class="sq-correct-answer">الجواب الصحيح: <b>${esc(v.question.answer)}</b></p>
+      <p class="sq-modal-note big">من جاوب صح؟ اضغط اسم فريقه</p>
+      <div class="sq-award-row">${v.teams.map((t, i) => {
+        const c = SQ.colorMeta(t.color);
+        return `<button class="sq-award-btn" ${hostOnly ? 'disabled' : `onclick="sqAward(${i})"`}
+          style="background:linear-gradient(150deg,${c.hex},${c.hex2});color:${c.dark ? '#3a2a00' : '#fff'}">
+          <span class="sq-award-name">${esc(t.name)}</span>
+          <small>ياخذ المربع + نقطة</small>
+        </button>`;
+      }).join('')}</div>
+      ${hostOnly
+        ? '<div class="spinner"></div><p class="sq-modal-note">ننتظر صاحب الغرفة يحدد من ياخذ المربع…</p>'
+        : '<button class="sq-bothwrong-btn" onclick="sqBothWrong()">الاثنين غلط — سؤال جديد لنفس المربع</button>'}`;
+  }
+  return `<div class="sq-modal-overlay">
+    <div class="sq-modal" role="dialog" aria-modal="true" aria-label="سؤال مربع ${v.cell + 1}">
+      <div class="sq-modal-head">
+        <span class="sq-q-cat" style="background:${cat.color}">${esc(cat.label)}</span>
+        <span class="sq-modal-cell">مربع ${v.cell + 1}</span>
+      </div>
+      <p class="sq-q-text">${esc(v.question.q)}</p>
+      ${body}
+    </div>
+  </div>`;
+}
+
 function renderSquares() {
   const v = sqView();
   if (!v) return renderPlatform();
   applySquaresTheme();
-  const draftEl = document.getElementById('sqAnswer');
-  if (draftEl) sqDraft = draftEl.value;
   if (v.phase === 'waiting') return renderSquaresWaiting(v);
-  const actor = sqActor(v);
   const mine = sqCanAct(v);
   const event = sqEventLine(v);
   let panel = '';
@@ -1492,49 +1559,6 @@ function renderSquares() {
     panel = `<p class="status-pill">${sqSteal
       ? `اختر مربعًا للفريق الثاني تأخذه يا ${esc(v.teams[v.starter].name)}`
       : `دور <b>${esc(v.teams[v.starter].name)}</b> يختار رقمًا من تحت${v.pendingCard ? ' — الأكشن مختار ويتطبق على سؤاله' : ''}`}${mine ? '' : ' · ننتظره'}</p>`;
-  } else if (v.phase === 'answer' && v.question) {
-    const cat = sqCatMeta(v.question.cat);
-    const first = v.answers[v.starter];
-    panel = `<div class="panel sq-question">
-      <span class="sq-q-cat" style="background:${cat.color}">${esc(cat.label)}</span>
-      <span class="muted">مربع ${v.cell + 1}</span>
-      <p class="sq-q-text">${esc(v.question.q)}</p>
-      <div class="sq-timer-wrap">
-        <div class="sq-timer-ring" id="sqTimerRing"><span id="sqTimerNum"></span></div>
-        <div class="sq-timer-side">
-          <div class="sq-timer"><div class="sq-timer-bar" id="sqTimerBar"></div></div>
-          <p class="sq-timer-num">دور <b>${esc(v.teams[v.turn].name)}</b> يجاوب${first ? ` · ${esc(v.teams[v.starter].name)} جاوب خلاص` : ''}</p>
-        </div>
-      </div>
-      ${v.choices ? `<div class="sq-choices">${v.choices.map(c =>
-        `<button ${mine ? '' : 'disabled'} onclick="sqPickChoice(${JSON.stringify(c).replace(/"/g, '&quot;')})">${esc(c)}</button>`).join('')}</div>` : ''}
-      ${mine ? `<div class="sq-answer-row">
-        <input type="text" id="sqAnswer" maxlength="80" placeholder="اكتب جوابك هنا" value="${esc(sqDraft)}"
-          oninput="sqDraft=this.value" onkeydown="if(event.key==='Enter')sqSubmit()">
-        <button class="primary sq-send" onclick="sqSubmit()">إرسال</button>
-      </div>
-      <p class="muted">ما تقدر تقول نفس جواب الفريق الثاني</p>`
-      : '<div class="spinner"></div><p class="muted">ننتظر جوابه…</p>'}
-    </div>`;
-  } else if (v.phase === 'reveal' && v.question) {
-    const bothWrong = !v.verdicts[0] && !v.verdicts[1];
-    panel = `<div class="panel sq-question">
-      <p class="sq-q-text">${esc(v.question.q)}</p>
-      <p class="sq-correct-answer">الجواب الصحيح: <b>${esc(v.question.answer)}</b></p>
-      <div class="two">${v.teams.map((t, i) => {
-        const a = v.answers[i];
-        return `<div class="sq-verdict ${v.verdicts[i] ? 'ok' : 'bad'}" style="border-top:6px solid ${SQ.colorMeta(t.color).hex}">
-          <div class="tname">${sqDot(t.color)}${esc(t.name)}</div>
-          <div class="sq-given">${a && a.timeout ? 'انتهى وقته' : a && a.text ? esc(a.text) : 'ما جاوب'}</div>
-          <div class="sq-verdict-btns">
-            <button class="${v.verdicts[i] ? 'selected' : ''}" onclick="sqVerdict(${i},true)">صح</button>
-            <button class="${!v.verdicts[i] ? 'selected' : ''}" onclick="sqVerdict(${i},false)">غلط</button>
-          </div>
-        </div>`;
-      }).join('')}</div>
-      <p class="muted">لو الحكم الآلي غلط بسبب صياغة الجواب، عدّله من أزرار صح/غلط قبل ما تكمل</p>
-      <button class="primary" onclick="sqConfirm()">${bothWrong ? 'الاثنين غلط — سؤال جديد لنفس المربع' : 'منح المربع والنقاط والتالي'}</button>
-    </div>`;
   } else if (v.phase === 'finished') {
     const w = v.winner;
     panel = `<div class="panel sq-question">
@@ -1552,7 +1576,8 @@ function renderSquares() {
     ${event ? `<p class="status-pill">${esc(event)}</p>` : ''}
     ${sqBoard(v)}
     ${sqActionBar(v)}
-    ${panel}`;
+    ${panel}
+    ${sqQuestionModal(v)}`;
   startSqTimer(v);
 }
 
@@ -1579,9 +1604,11 @@ function startSqTimer(v) {
     }
     if (left <= 0) {
       stopSqTimer();
-      // Whoever's clock ran out is judged wrong; the other team answers next.
-      if (sqState) sqAct('answer', { text: '' });
-      else if (v.you === v.turn) sqAct('answer', { text: '' });
+      // Whoever's clock ran out is done; the other team answers next
+      // (or the answer can be revealed). Online, the server clock is
+      // the guard even if a tab is closed.
+      if (sqState) sqAct('done', {});
+      else if (v.you === v.turn) sqAct('done', {});
     }
   };
   tick();

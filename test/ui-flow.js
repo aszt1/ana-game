@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),path=require('path').join(__dirname,'..','public')+'/';
 const appEl={innerHTML:''};
-const ctx={console,setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},alert(){},URLSearchParams,fetch:async()=>({ok:true,json:async()=>({version:18})}),sessionStorage:{getItem:()=>null,setItem(){}}};
+const ctx={console,setTimeout,clearTimeout,setInterval:()=>0,clearInterval(){},alert(){},URLSearchParams,fetch:async()=>({ok:true,json:async()=>({version:19})}),sessionStorage:{getItem:()=>null,setItem(){}}};
 ctx.window=ctx; ctx.self=ctx;
 ctx.document={getElementById:id=>id==='app'?appEl:null,body:{dataset:{}},images:[],addEventListener(){},hidden:false}; ctx.addEventListener=()=>{};
 ctx.location={search:'',origin:'http://x',pathname:'/'};
@@ -9,24 +9,52 @@ ctx.history={replaceState(){}};
 vm.createContext(ctx);
 for(const f of ['players.js','items.js','logic.js','questions.js','squares.js','app.js']) vm.runInContext(fs.readFileSync(path+f,'utf8'),ctx,{filename:f});
 const assert=require('assert');
-// Platform home first: Lamma-style big game cards with each game's
-// logo inside its card, start + info buttons, tags and a new badge.
+// Platform home first (v19): v11 menu Asir approved («حلو») — لعبتان
+// pill, big game cards, his white «ألعاب ANA» logo, light off-white
+// menu («كل شي بالأبيض بس ما يكون يعمي العين») — with his corrections:
+// no tag pills on the cards (فريقان
+// etc. moved inside the ؟ sheet), glossy gold ؟ button, and ابدأ اللعب
+// + ؟ at the TOP of each card above the game logo («فرق عن لمه»).
 assert(appEl.innerHTML.includes('مزاد النجوم')&&appEl.innerHTML.includes('تحدي المربعات')&&appEl.innerHTML.includes('ابدأ اللعب'),'platform cards');
-for(const t of ['platform-bar','ألعاب','big-game','logo-auction','logo-squares','start-play','info-btn','big-game-tags','new-badge','جديد']) assert(appEl.innerHTML.includes(t),'platform: '+t);
-assert.strictEqual((appEl.innerHTML.match(/ابدأ اللعب/g)||[]).length,2,'two start buttons');
-assert(appEl.innerHTML.includes('squares-logo.jpg?v=18')&&appEl.innerHTML.includes('alt="تحدي المربعات"'),'supplied squares logo on platform');
-assert(appEl.innerHTML.includes('auction-logo.jpg?v=18')&&appEl.innerHTML.includes('alt="مزاد النجوم"'),'supplied auction logo on platform');
+for(const t of ['platform-bar','platform-logo','assets/ana-games-logo-light.webp?v=19','alt="ألعاب ANA"','لعبتان','big-game game-auction','big-game game-squares','big-game-actions','start-play','info-btn','new-badge','جديد','plat-play-icon','plat-info-mark']) assert(appEl.innerHTML.includes(t),'platform: '+t);
+assert(!appEl.innerHTML.includes('assets/ana-games-logo.webp'),'black logo version replaced by white one on platform');
+assert(!appEl.innerHTML.includes('big-game-tags')&&!appEl.innerHTML.includes('فريقان')&&!appEl.innerHTML.includes('كورة ومدن وبحر')&&!appEl.innerHTML.includes('أكشن كارد'),'card tags removed from platform');
+assert(!appEl.innerHTML.includes('ana-platform-logo'),'old colourful generated logo gone');
+assert(!appEl.innerHTML.includes('plat-card')&&!appEl.innerHTML.includes('platform-head'),'v10 premium-card menu gone, back to v18 layout');
+assert.strictEqual((appEl.innerHTML.match(/plat-play-icon/g)||[]).length,2,'play icon on both cards');
+assert.strictEqual((appEl.innerHTML.match(/plat-info-mark/g)||[]).length,2,'؟ mark on both cards');
+// Buttons above the logo on both cards.
+for(const logo of ['logo-auction','logo-squares']){
+  const card=appEl.innerHTML.slice(appEl.innerHTML.indexOf(logo)-600,appEl.innerHTML.indexOf(logo));
+  assert(card.includes('big-game-actions'),'actions above '+logo);
+}
+assert.strictEqual((appEl.innerHTML.match(/ابدأ اللعب/g)||[]).length,4,'two start buttons (+aria labels)');
+assert(appEl.innerHTML.includes('squares-logo.jpg?v=19')&&appEl.innerHTML.includes('alt="تحدي المربعات"'),'supplied squares logo on platform');
+assert(appEl.innerHTML.includes('auction-logo.jpg?v=19')&&appEl.innerHTML.includes('alt="مزاد النجوم"'),'supplied auction logo on platform');
 assert(!appEl.innerHTML.includes('حرب المربعات'),'old squares name gone');
 ctx.openGameInfo('squares');
-for(const t of ['info-sheet','squares-logo.jpg?v=18','10 ألوان','ما أحد يعرف وش داخل الرقم','قبل اختيار الرقم','أكشن كارد']) assert(appEl.innerHTML.includes(t),'squares info: '+t);
+for(const t of ['info-sheet','info-tags','فريقان','أسئلة','plat-teams-icon','squares-logo.jpg?v=19','10 ألوان','ما أحد يعرف وش داخل الرقم','قبل اختيار الرقم','أكشن كارد','بصوتهم','إظهار الإجابة','اسم فريقه']) assert(appEl.innerHTML.includes(t),'squares info: '+t);
 ctx.closeGameInfo();
 assert(!appEl.innerHTML.includes('info-sheet'),'info sheet closes');
 ctx.openGameInfo('auction');
+for(const t of ['info-tags','فريقان','مزاد','كورة ومدن وبحر']) assert(appEl.innerHTML.includes(t),'auction info tags: '+t);
 assert(appEl.innerHTML.includes('الأقوى دائمًا يفوز'),'auction info');
-assert(appEl.innerHTML.includes('auction-logo.jpg?v=18'),'supplied auction logo in info');
+assert(appEl.innerHTML.includes('auction-logo.jpg?v=19'),'supplied auction logo in info');
 ctx.closeGameInfo();
 ctx.renderHome();
 assert(!appEl.innerHTML.includes('auction-logo.jpg'),'auction logo artwork stays outside the game');
+assert(appEl.innerHTML.includes('aria-label="ANA"')&&appEl.innerHTML.includes('anaLine'),'ANA logo restored inside auction home');
+// Auction interior = v18 exactly, only the logo differs (Asir: «ما ابي
+// تغير فيها شي بس حط الشعار القديم فقط»): bright green entry panel,
+// no v19 dark glossy override on .entry-auction.
+const css=fs.readFileSync(path+'style.css','utf8');
+assert.strictEqual((css.match(/\.entry-auction\{/g)||[]).length,1,'single v18 entry-auction rule, no glossy override');
+assert(css.includes('linear-gradient(155deg,#22c55e,#15803d 55%,#065f2e);border-radius:24px;padding:14px 10px 6px'),'v18 bright green auction panel');
+// Light platform theme: soft off-white (not blinding pure white), dark
+// text, light info sheet; no black platform background left.
+assert(css.includes('body[data-platform]{--bg:#f4f6f0'),'light off-white platform bg');
+assert(css.includes('body[data-platform] .info-sheet{background:#fbfcf7'),'light info sheet');
+assert(!css.includes('body[data-platform]{--bg:#000000'),'black platform theme gone');
 assert(appEl.innerHTML.includes('العب مع صديقك')&&appEl.innerHTML.includes('العب ضد العالم')&&appEl.innerHTML.includes('نفس الجهاز'));
 assert(appEl.innerHTML.includes('رجوع للمنصة'),'auction back to platform');
 assert(!appEl.innerHTML.includes('نفس الجوال'));
@@ -92,7 +120,7 @@ assert(appEl.innerHTML.includes('بكاميرا جوالك'),'phone-camera alter
 // No example names under source cards (Asir: clean cards), version shown,
 // Saudi football badge is the league, not the cities label.
 for(const t of ['رونالدو، بنزيما','هالاند، صلاح','برج المملكة، ساعة مكة','الحوت الأزرق، القرش الأبيض','league-stars']) assert(!appEl.innerHTML.includes(t),'no examples: '+t);
-assert.strictEqual(vm.runInContext('APP_VERSION',ctx),18,'app version 18');
+assert.strictEqual(vm.runInContext('APP_VERSION',ctx),19,'app version 19');
 const hamdan=ctx.ANA_PLAYERS.players.find(p=>p.name==='عبدالله الحمدان');
 assert(hamdan.photo,'Hamdan has a photo');
 assert(ctx.itemCard(hamdan).includes('الدوري السعودي'),'Saudi player badge is the league');
@@ -102,7 +130,7 @@ assert(ithra.photo&&ctx.itemCard(ithra).includes('معالم السعودية'),
 // Squares entry screen: big logo, ابدأ لعبة / انضم للعبة / طريقة اللعب,
 // home button back to platform, أحد ألعاب ANA underneath.
 ctx.renderPlatform(); ctx.renderSquaresHome();
-for(const t of ['sq-entry','entry-home-btn','squares-logo.jpg?v=18','ابدأ لعبة','انضم للعبة','طريقة اللعب','أحد ألعاب','ANA']) assert(appEl.innerHTML.includes(t),'squares entry: '+t);
+for(const t of ['sq-entry','entry-home-btn','squares-logo.jpg?v=19','ابدأ لعبة','انضم للعبة','طريقة اللعب','أحد ألعاب','ANA']) assert(appEl.innerHTML.includes(t),'squares entry: '+t);
 ctx.openGameInfo('squares','squares');
 assert(appEl.innerHTML.includes('info-sheet'),'طريقة اللعب opens the explanation');
 ctx.closeGameInfo();
@@ -121,6 +149,10 @@ assert(appEl.innerHTML.includes('sq-color selected'),'picked colour marked');
 ctx.sqSetupNext();
 for(const t of ['قوائم الأسئلة','اختر 5 أنواع أسئلة','أسئلة عامة','طب','رياضيات','رياضة','أمثال','سيرة نبوية','عواصم ومدن','خرائط','تاريخ','سيارات']) assert(appEl.innerHTML.includes(t),'squares categories: '+t);
 assert.strictEqual((appEl.innerHTML.match(/sq-cat-card/g)||[]).length,10,'ten category cards');
+assert.strictEqual((appEl.innerHTML.match(/sq-cat-art/g)||[]).length,10,'a picture on every category');
+for(const id of ['general','medicine','math','sports','proverbs','seerah','capitals','maps','history','cars'])
+  assert(appEl.innerHTML.includes('assets/cat-'+id+'.webp?v=19'),'category picture: '+id);
+assert(!appEl.innerHTML.includes('sq-cat-logo'),'simple category icons gone');
 for(const t of ['حيوانات','أكلات','كورة']) assert(!appEl.innerHTML.includes('sq-cat-name">'+t),'old type gone: '+t);
 ctx.sqStart();
 assert(appEl.innerHTML.includes('sq-board')&&appEl.innerHTML.includes('يختار رقمًا'),'squares board');
@@ -130,18 +162,36 @@ assert(!appEl.innerHTML.includes('sq-cell-cat'),'no category inside squares');
 for(const t of ['sq-team-points','نقطة','sq-action-card','خيارات','تغيير سؤال','أخذ مربع','أكشن كارد']) assert(appEl.innerHTML.includes(t),'board: '+t);
 assert(appEl.innerHTML.indexOf('sq-board')<appEl.innerHTML.indexOf('sq-action-card'),'action cards under board');
 {
-  let guard=0;
-  while(vm.runInContext('sqState',ctx).phase!=='finished'&&guard++<200){
+  let guard=0, sawModal=false, sawReveal=false, sawBothWrongBtn=false;
+  while(vm.runInContext('sqState',ctx).phase!=='finished'&&guard++<300){
     const st=vm.runInContext('sqState',ctx);
     if(st.phase==='choose'){ ctx.sqCell(ctx.ANA_SQUARES.availableCells(st.board)[0]);
-      assert(appEl.innerHTML.includes('sq-timer-ring')&&appEl.innerHTML.includes('sqTimerNum'),'big timer on question open'); }
-    else if(st.phase==='answer'){
-      const ans=ctx.ANA_QUESTIONS.byId[st.question.id].answer;
-      ctx.sqAct('answer',{text:st.turn===st.starter?ans:'جواب غلط'});
+      // Question opens in a CENTER modal over the board, verbal only.
+      assert(appEl.innerHTML.includes('sq-modal-overlay')&&appEl.innerHTML.includes('sq-modal'),'question modal in center');
+      assert(appEl.innerHTML.indexOf('sq-board')<appEl.innerHTML.indexOf('sq-modal-overlay'),'modal over board');
+      assert(appEl.innerHTML.includes('sq-timer-ring')&&appEl.innerHTML.includes('sqTimerNum'),'big timer on question open');
+      assert(appEl.innerHTML.includes('يجاوب بصوته')&&appEl.innerHTML.includes('جاوبت'),'verbal turn UI');
+      assert(!appEl.innerHTML.includes('اكتب جوابك')&&!appEl.innerHTML.includes('sqAnswer'),'no typed answer');
+      sawModal=true; }
+    else if(st.phase==='answer'){ ctx.sqDone(); }
+    else if(st.phase==='awaitReveal'){
+      assert(appEl.innerHTML.includes('إظهار الإجابة'),'reveal button after both answer');
+      assert(!appEl.innerHTML.includes('الجواب الصحيح'),'answer hidden before reveal');
+      ctx.sqReveal(); }
+    else if(st.phase==='reveal'){
+      assert(appEl.innerHTML.includes('الجواب الصحيح'),'answer shown');
+      assert(appEl.innerHTML.includes('sq-award-btn')&&appEl.innerHTML.includes('ياخذ المربع + نقطة'),'press team name');
+      assert(!appEl.innerHTML.includes('sq-verdict'),'no صح/غلط buttons');
+      if(appEl.innerHTML.includes('الاثنين غلط — سؤال جديد لنفس المربع')) sawBothWrongBtn=true;
+      sawReveal=true;
+      // First square: exercise both-wrong once, then award normally.
+      if(guard<8 && !ctx.__bwDone){ ctx.__bwDone=true; ctx.sqBothWrong();
+        assert.strictEqual(vm.runInContext('sqState',ctx).phase,'answer','both-wrong new question'); }
+      else ctx.sqAward(st.starter);
     }
-    else if(st.phase==='reveal'){ ctx.sqConfirm(); }
     else break;
   }
+  assert(sawModal&&sawReveal&&sawBothWrongBtn,'modal + reveal + both-wrong seen');
   assert(appEl.innerHTML.includes('العب مرة ثانية'),'squares result');
   console.log('squares full same-device match ok');
 }

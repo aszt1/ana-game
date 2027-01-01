@@ -202,7 +202,7 @@ function rateLimited(ip) {
   return list.length > 30;
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 function serveStatic(req, res, urlPath) {
   let rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
   const file = path.normalize(path.join(PUBLIC_DIR, rel));
@@ -355,9 +355,19 @@ async function handleApi(req, res, url) {
     try {
       switch (body.action) {
         case 'choose': squares.chooseCell(st, questionsBank, me, Number(body.cell), now); break;
-        case 'answer': squares.submitAnswer(st, me, body.text, now); break;
-        case 'verdict': squares.setVerdict(st, Number(body.team), !!body.correct); break;
-        case 'confirm': squares.confirmReveal(st, questionsBank, now); break;
+        // Verbal flow: each team ends its own answering turn; revealing
+        // and adjudication (pressing a team name / both-wrong) are the
+        // room host's job, the guest sees a waiting state.
+        case 'done': squares.finishAnswering(st, me, now); break;
+        case 'reveal':
+          if (me !== 0) return sendJson(res, 409, { error: 'صاحب الغرفة هو اللي يظهر الإجابة' });
+          squares.revealAnswer(st); break;
+        case 'award':
+          if (me !== 0) return sendJson(res, 409, { error: 'صاحب الغرفة هو اللي يحدد من ياخذ المربع' });
+          squares.awardSquare(st, Number(body.team), now); break;
+        case 'bothWrong':
+          if (me !== 0) return sendJson(res, 409, { error: 'صاحب الغرفة هو اللي يحدد من ياخذ المربع' });
+          squares.bothWrong(st, questionsBank, now); break;
         case 'options': squares.useOptions(st, me); break;
         case 'change': squares.useChange(st, questionsBank, me, now); break;
         case 'unarm': squares.disarmCard(st, me); break;
@@ -417,7 +427,7 @@ function createServer() {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     try {
-      if (url.pathname === '/api/version') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ version: 18 })); }
+      if (url.pathname === '/api/version') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ version: 19 })); }
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
       if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
       return serveStatic(req, res, url.pathname);

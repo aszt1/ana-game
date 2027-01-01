@@ -14,15 +14,27 @@ function freshGame(rnd) {
   return SQ.newGame({ names: ['أزرق', 'أحمر'], colors: ['blue', 'red'], times: [30, 10], categories: CATS5 }, bank, rnd);
 }
 function answerOf(state) { return bank.byId[state.question.id].answer; }
-// Play one square: starter picks first available, answers per flags.
+// Play one square the v19 verbal way: starter picks first available,
+// both answer out loud on their timers, reveal, then press the
+// correct team's name (or both-wrong for a new question).
 function playSquare(state, starterCorrect, otherCorrect, now) {
   const cell = SQ.availableCells(state.board)[0];
-  SQ.chooseCell(state, bank, state.starter, cell, now);
-  const ans = answerOf(state);
-  SQ.submitAnswer(state, state.starter, starterCorrect ? ans : 'جواب غلط أكيد', now + 100);
-  SQ.submitAnswer(state, 1 - state.starter, otherCorrect ? ans : 'جواب ثاني غلط', now + 200);
+  const starter = state.starter;
+  SQ.chooseCell(state, bank, starter, cell, now);
+  assert.strictEqual(state.phase, 'answer');
+  assert.strictEqual(state.turn, starter, 'starter answers first');
+  assert.strictEqual(SQ.view(state, 0).question.answer, null, 'no answer before reveal');
+  SQ.finishAnswering(state, starter, now + 100);
+  assert.strictEqual(state.turn, 1 - starter, 'second team answers next');
+  assert.strictEqual(SQ.view(state, 1).question.answer, null, 'still hidden');
+  SQ.finishAnswering(state, 1 - starter, now + 200);
+  assert.strictEqual(state.phase, 'awaitReveal');
+  assert.strictEqual(SQ.view(state, 0).question.answer, null, 'hidden until إظهار الإجابة');
+  SQ.revealAnswer(state);
   assert.strictEqual(state.phase, 'reveal');
-  SQ.confirmReveal(state, bank, now + 300);
+  assert(SQ.view(state, 0).question.answer, 'answer shown after reveal');
+  if (!starterCorrect && !otherCorrect) SQ.bothWrong(state, bank, now + 300);
+  else SQ.awardSquare(state, starterCorrect ? starter : 1 - starter, now + 300);
   return cell;
 }
 
@@ -79,22 +91,23 @@ async function main() {
     assert.strictEqual(st.starter, 1, 'starter alternates');
   }
 
-  // --- both answer same question, duplicate rejected, both correct ---
+  // --- verbal flow: order, reveal gate, press team name ---
   {
     const st = freshGame();
     SQ.chooseCell(st, bank, 0, 2, 1000);
-    const ans = answerOf(st);
-    SQ.submitAnswer(st, 0, ans, 1100);
-    assert.throws(() => SQ.submitAnswer(st, 1, ans, 1200), /نفس جواب/, 'duplicate answer rejected');
-    assert.throws(() => SQ.submitAnswer(st, 1, '  ' + ans + ' ', 1200), /نفس جواب/);
-    // Second team cannot repeat, so a both-correct square needs the
-    // manual correction path; here second answers wrong on purpose.
-    SQ.submitAnswer(st, 1, 'غلط', 1300);
-    assert.strictEqual(st.phase, 'reveal');
-    SQ.setVerdict(st, 1, true); // manual correction: actually correct
-    SQ.confirmReveal(st, bank, 1400);
-    assert.strictEqual(st.board[2], 0, 'both correct: square to first answerer');
-    assert.deepStrictEqual(st.teams.map(t => t.points), [1, 1], 'both correct: point each');
+    assert.throws(() => SQ.finishAnswering(st, 1, 1100), /مو دورك/, 'second cannot answer first');
+    assert.throws(() => SQ.revealAnswer(st), /لسه/, 'no reveal before both answer');
+    assert.throws(() => SQ.awardSquare(st, 0, 1100), /أظهر/, 'no award before reveal');
+    SQ.finishAnswering(st, 0, 1200);
+    assert.strictEqual(st.deadline, 1200 + 10000, 'second team gets own 10s');
+    SQ.finishAnswering(st, 1, 1300);
+    assert.strictEqual(st.phase, 'awaitReveal');
+    assert.throws(() => SQ.awardSquare(st, 0, 1350), /أظهر/, 'award waits for reveal');
+    SQ.revealAnswer(st);
+    SQ.awardSquare(st, 1, 1400); // press red's name
+    assert.strictEqual(st.board[2], 1, 'pressed team takes the square');
+    assert.deepStrictEqual(st.teams.map(t => t.points), [0, 1], 'one point to that team only');
+    assert.strictEqual(st.starter, 1, 'starter alternates after award');
   }
 
   // --- both wrong: new question, same square, no repeat ---
@@ -102,9 +115,10 @@ async function main() {
     const st = freshGame();
     SQ.chooseCell(st, bank, 0, 0, 1000);
     const firstQ = st.question.id;
-    SQ.submitAnswer(st, 0, 'غلط واحد', 1100);
-    SQ.submitAnswer(st, 1, 'غلط اثنين', 1200);
-    SQ.confirmReveal(st, bank, 1300);
+    SQ.finishAnswering(st, 0, 1100);
+    SQ.finishAnswering(st, 1, 1200);
+    SQ.revealAnswer(st);
+    SQ.bothWrong(st, bank, 1300);
     assert.strictEqual(st.phase, 'answer', 'new question same square');
     assert.strictEqual(st.cell, 0);
     assert.notStrictEqual(st.question.id, firstQ, 'question changed');
@@ -119,11 +133,11 @@ async function main() {
     SQ.chooseCell(st, bank, 0, 0, 1000); // blue has 30s
     assert.strictEqual(st.deadline, 1000 + 30000, 'deadline = start + team time');
     assert.strictEqual(SQ.view(st, null).deadline, st.deadline, 'deadline reaches the timer UI');
-    SQ.submitAnswer(st, 0, answerOf(st), 1000 + 31000); // late
+    SQ.finishAnswering(st, 0, 1000 + 31000); // late
     assert.strictEqual(st.answers[0].timeout, true);
-    assert.strictEqual(st.answers[0].correct, false);
-    SQ.submitAnswer(st, 1, answerOf(st), 1000 + 32000);
-    SQ.confirmReveal(st, bank, 1000 + 33000);
+    SQ.finishAnswering(st, 1, 1000 + 32000);
+    SQ.revealAnswer(st);
+    SQ.awardSquare(st, 1, 1000 + 33000);
     assert.strictEqual(st.board[0], 1, 'red takes it after blue timeout');
   }
 
@@ -176,12 +190,15 @@ async function main() {
     assert.strictEqual(vOther.choices, null, 'choices hidden from opponent');
     assert.strictEqual(vOther.question.answer, null, 'answer hidden pre-reveal');
     assert.strictEqual(SQ.view(st, 0).choices.length, 4, 'buyer sees choices');
-    SQ.submitAnswer(st, 0, answerOf(st), 1200);
+    SQ.finishAnswering(st, 0, 1200);
     const vOpp = SQ.view(st, 1);
-    assert.strictEqual(vOpp.answers[0].text, null, 'opponent answer hidden pre-reveal');
     assert.strictEqual(vOpp.answers[0].answered, true);
-    SQ.submitAnswer(st, 1, 'غلط', 1300);
-    SQ.confirmReveal(st, bank, 1400);
+    assert(!('text' in vOpp.answers[0]), 'no typed answer exists to leak');
+    assert.strictEqual(vOpp.choices, null, 'choices hidden once buyer finished');
+    assert.strictEqual(SQ.view(st, 0).choices, null, 'choices only during buyer turn');
+    SQ.finishAnswering(st, 1, 1300);
+    SQ.revealAnswer(st);
+    SQ.awardSquare(st, 0, 1400);
     // Second square starts with team 1; team 0 must wait for their turn.
     assert.strictEqual(st.starter, 1);
     assert.throws(() => SQ.useChange(st, bank, 0, 2000), /بيبدأ/, 'must wait for own start');
@@ -202,9 +219,10 @@ async function main() {
     assert.notStrictEqual(changed.question.id, plain.question.id, 'change swaps the question');
     assert.strictEqual(changed.teams[0].points, 6, 'change cost 4');
     assert.strictEqual(changed.teams[0].cards.change, false);
-    SQ.submitAnswer(changed, 0, 'غلط', 1100);
-    SQ.submitAnswer(changed, 1, answerOf(changed), 1200);
-    SQ.confirmReveal(changed, bank, 1300); // red owns square 1, red starts
+    SQ.finishAnswering(changed, 0, 1100);
+    SQ.finishAnswering(changed, 1, 1200);
+    SQ.revealAnswer(changed);
+    SQ.awardSquare(changed, 1, 1300); // red owns square 1, red starts
     playSquare(changed, false, true, 2000); // red wrong, blue correct
     while (changed.starter !== 0) playSquare(changed, true, false, 3000 + changed.usedQ.length * 100);
     assert.throws(() => SQ.useChange(changed, bank, 0, 4000), /استُخدم/, 'change once only');
@@ -340,23 +358,37 @@ async function main() {
         assert.strictEqual(view.question.answer, null, 'answer not leaked online');
       } else if (view.phase === 'answer') {
         const turn = view.turn;
-        const isStarter = turn === view.starter;
-        const text = isStarter ? answerFor(view) : 'جواب غلط';
+        // Only the answering team may end its turn; answer never leaks.
+        assert.strictEqual(view.question.answer, null, 'no early answer leak online');
+        assert.strictEqual((await call('POST', `/api/rooms/${code}/sq`,
+          { action: 'done' }, tokens[1 - turn])).status, 409, 'not your answering turn');
+        assert.strictEqual((await call('POST', `/api/rooms/${code}/sq`,
+          { action: 'reveal' }, tokens[0])).status, 409, 'no reveal before both answer');
         const r = await call('POST', `/api/rooms/${code}/sq`,
-          { action: 'answer', text }, tokens[turn]);
+          { action: 'done' }, tokens[turn]);
         assert.strictEqual(r.status, 200, JSON.stringify(r.data));
         view = r.data.room;
-        if (view.phase === 'answer') {
-          // Opponent view must hide the first answer text.
-          const opp = await call('GET', `/api/rooms/${code}`, null, tokens[view.turn]);
-          assert.strictEqual(opp.data.room.answers[view.starter].text, null,
-            'first answer hidden from opponent');
-          view = opp.data.room;
-        }
+      } else if (view.phase === 'awaitReveal') {
+        assert.strictEqual(view.question.answer, null, 'hidden until host reveals');
+        // Guest cannot reveal or adjudicate; host reveals.
+        assert.strictEqual((await call('POST', `/api/rooms/${code}/sq`,
+          { action: 'reveal' }, tokens[1])).status, 409, 'guest cannot reveal');
+        const r = await call('POST', `/api/rooms/${code}/sq`,
+          { action: 'reveal' }, tokens[0]);
+        assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+        view = r.data.room;
       } else if (view.phase === 'reveal') {
         assert(view.question.answer, 'answer revealed at reveal');
+        // Guest cannot press a team name or both-wrong; host awards
+        // the square to the starter (who "answered correctly").
+        assert.strictEqual((await call('POST', `/api/rooms/${code}/sq`,
+          { action: 'award', team: view.starter }, tokens[1])).status, 409,
+          'guest cannot adjudicate');
+        assert.strictEqual((await call('POST', `/api/rooms/${code}/sq`,
+          { action: 'bothWrong' }, tokens[1])).status, 409,
+          'guest cannot call both-wrong');
         const r = await call('POST', `/api/rooms/${code}/sq`,
-          { action: 'confirm' }, tokens[0]);
+          { action: 'award', team: view.starter }, tokens[0]);
         assert.strictEqual(r.status, 200, JSON.stringify(r.data));
         view = r.data.room;
       } else break;

@@ -149,13 +149,13 @@
       board: Array(25).fill(null),
       cellCats,
       usedQ: [],
-      phase: 'choose',       // waiting | choose | answer | reveal | finished
+      phase: 'choose',       // waiting | choose | answer | awaitReveal | reveal | finished
       starter: 0,            // who chooses the square + answers first
       turn: 0,               // whose answer is being taken now
       cell: null,
       question: null,        // full question incl. answer (stripped in views)
-      answers: [null, null], // { text, correct, timeout }
-      verdicts: [false, false],
+      answers: [null, null], // { answered, timeout } — verbal answers, nothing typed
+      revealed: false,
       choicesFor: null,
       choices: null,
       // Action card armed BEFORE choosing the number (starter only);
@@ -176,7 +176,7 @@
     const q = drawQuestion(state, bank, state.cellCats[state.cell], rnd);
     state.question = q;
     state.answers = [null, null];
-    state.verdicts = [false, false];
+    state.revealed = false;
     state.turn = state.starter;
     state.phase = 'answer';
     state.deadline = now + state.times[state.turn] * 1000;
@@ -219,40 +219,36 @@
     return state;
   }
 
-  function submitAnswer(state, team, text, now) {
+  // Verbal answering (v19): nobody types. The starter answers out loud
+  // inside their own timer, presses «جاوبت» (or their clock runs out),
+  // then the second team answers inside theirs. Only then may the
+  // answer be revealed. The server never sends the answer before that.
+  function finishAnswering(state, team, now) {
     if (state.phase !== 'answer') throw err('مو وقت إجابة');
     if (team !== state.turn) throw err('مو دورك تجاوب');
     const timedOut = state.deadline !== null && now > state.deadline;
-    const clean = timedOut ? '' : String(text == null ? '' : text).trim().slice(0, 80);
-    const other = state.answers[1 - team];
-    if (!timedOut && clean && other && other.text &&
-        normalize(clean) === normalize(other.text)) {
-      throw err('ما تقدر تقول نفس جواب الفريق الثاني، غيّر جوابك');
-    }
-    state.answers[team] = {
-      text: clean,
-      correct: !timedOut && judge(clean, state.question),
-      timeout: timedOut,
-    };
-    state.choicesFor = null;
-    state.choices = null;
+    state.answers[team] = { answered: true, timeout: timedOut };
     if (team === state.starter) {
       state.turn = 1 - state.starter;
       state.deadline = now + state.times[state.turn] * 1000;
+      // Paid choices were for the starter only; hide them for team two.
+      state.choicesFor = state.optionsForCell ? state.starter : null;
     } else {
-      state.phase = 'reveal';
+      state.phase = 'awaitReveal';
       state.deadline = null;
-      state.verdicts = [state.answers[0].correct, state.answers[1].correct];
     }
     return state;
   }
+  // Backwards-compatible name for older callers/tests.
+  function submitAnswer(state, team, _text, now) {
+    return finishAnswering(state, team, now);
+  }
 
-  // Manual correction before the square is granted (auto-judge can miss
-  // a correct phrasing). Either side may flip a verdict on the reveal
-  // screen; points/square are only granted on confirmReveal.
-  function setVerdict(state, team, correct) {
-    if (state.phase !== 'reveal') throw err('مو وقت تصحيح');
-    state.verdicts[team] = !!correct;
+  // «إظهار الإجابة»: only after both teams have answered verbally.
+  function revealAnswer(state) {
+    if (state.phase !== 'awaitReveal') throw err('لسه ما جاوب الفريقان');
+    state.phase = 'reveal';
+    state.revealed = true;
     return state;
   }
 
@@ -277,24 +273,12 @@
     return false;
   }
 
-  function confirmReveal(state, bank, now, rnd) {
-    if (state.phase !== 'reveal') throw err('ما فيه نتيجة تنمنح الحين');
-    for (let i = 0; i < 2; i++) if (state.verdicts[i]) state.teams[i].points += 1;
-    const starter = state.starter;
-    const other = 1 - starter;
-    const owner = state.verdicts[starter] ? starter
-      : state.verdicts[other] ? other : null;
-    if (owner === null) {
-      // Both wrong: a brand-new question for the same square.
-      state.lastEvent = { type: 'bothWrong', cell: state.cell };
-      startQuestion(state, bank, now, rnd);
-      return state;
-    }
-    state.board[state.cell] = owner;
-    state.lastEvent = { type: 'award', team: owner, cell: state.cell };
+  function closeSquare(state, now) {
+    const other = 1 - state.starter;
     state.cell = null;
     state.question = null;
     state.answers = [null, null];
+    state.revealed = false;
     state.choicesFor = null;
     state.choices = null;
     state.optionsForCell = false;
@@ -304,6 +288,25 @@
     state.turn = state.starter;
     state.phase = 'choose';
     state.deadline = null;
+    return state;
+  }
+
+  // Adjudication (v19): press the winning team's NAME (in its colour)
+  // and that team takes the square + 1 point. No صح/غلط buttons.
+  function awardSquare(state, team, now) {
+    if (state.phase !== 'reveal') throw err('أظهر الإجابة أول');
+    if (team !== 0 && team !== 1) throw err('اختر فريقًا');
+    state.teams[team].points += 1;
+    state.board[state.cell] = team;
+    state.lastEvent = { type: 'award', team, cell: state.cell };
+    return closeSquare(state, now);
+  }
+
+  // «الاثنين غلط — سؤال جديد لنفس المربع».
+  function bothWrong(state, bank, now, rnd) {
+    if (state.phase !== 'reveal') throw err('أظهر الإجابة أول');
+    state.lastEvent = { type: 'bothWrong', cell: state.cell };
+    startQuestion(state, bank, now, rnd);
     return state;
   }
 
@@ -380,7 +383,7 @@
   function applyTimeout(state, now, graceMs) {
     if (state.phase !== 'answer' || state.deadline === null) return false;
     if (now <= state.deadline + (graceMs || 0)) return false;
-    submitAnswer(state, state.turn, '', state.deadline + 1);
+    finishAnswering(state, state.turn, state.deadline + 1);
     // The next answerer gets their full time from now, not from the
     // moment the previous clock expired.
     if (state.phase === 'answer') {
@@ -389,9 +392,9 @@
     return true;
   }
 
-  // What one viewer may see: never the correct answer or the wrong
-  // options before the reveal, never the opponent's answer text before
-  // the reveal, and the 4 choices only for the team that bought them.
+  // What one viewer may see: never the correct answer before
+  // «إظهار الإجابة», and the 4 choices only for the team that bought
+  // them, only while that team is answering.
   // viewerIdx: 0 | 1 | null (same-device: both share one screen, but the
   // answer still stays hidden until reveal).
   function view(state, viewerIdx) {
@@ -420,18 +423,13 @@
         id: q.id, cat: q.cat, q: q.q,
         answer: reveal ? q.answer : null,
       } : null,
-      answers: state.answers.map((a, i) => {
-        if (!a) return null;
-        const mine = viewerIdx === i;
-        return {
-          answered: true,
-          text: (reveal || mine) ? a.text : null,
-          timeout: a.timeout,
-          correct: reveal ? state.verdicts[i] : null,
-        };
-      }),
-      verdicts: reveal ? state.verdicts.slice() : null,
-      choices: (state.choicesFor !== null &&
+      answers: state.answers.map(a => a
+        ? { answered: true, timeout: !!a.timeout } : null),
+      revealed: !!state.revealed,
+      // Paid choices: only while their buyer is the one answering, and
+      // online only on the buyer's own screen (same-device shares one).
+      choices: (state.phase === 'answer' && state.choicesFor !== null &&
+        state.turn === state.choicesFor &&
         (viewerIdx === state.choicesFor || viewerIdx === null))
         ? state.choices.slice() : null,
       choicesFor: state.choicesFor,
@@ -445,8 +443,9 @@
   return {
     CARD_COSTS, TIMES, TEAM_COLORS, colorMeta, isColor,
     normalize, judge, availableCells, checkWin,
-    countSquares, newGame, chooseCell, submitAnswer, setVerdict,
-    confirmReveal, armCard, disarmCard, useOptions, useChange, useSteal,
+    countSquares, newGame, chooseCell, finishAnswering, submitAnswer,
+    revealAnswer, awardSquare, bothWrong,
+    armCard, disarmCard, useOptions, useChange, useSteal,
     setTeamColor, applyTimeout, view, LINES,
   };
 });

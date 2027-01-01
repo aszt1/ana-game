@@ -516,33 +516,42 @@ body[data-platform] main{max-width:560px;padding-top:14px}
 .brand-logo{display:inline-flex;color:#fff}
 .brand-logo svg{width:104px;height:auto;display:block;direction:ltr}
 .platform-count{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px 14px;font-size:13.5px;font-weight:700;color:#dbe7ff}
-.big-game{position:relative;border-radius:22px;padding:34px 18px 40px;margin:0 0 42px;color:#fff;overflow:visible;box-shadow:0 18px 38px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.28)}
+.big-game{position:relative;border-radius:22px;padding:18px 18px 26px;margin:0 0 34px;color:#fff;overflow:visible;box-shadow:0 18px 38px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.28)}
 .big-game.game-auction{background:radial-gradient(circle at 82% 8%,rgba(74,222,128,.18),transparent 42%),linear-gradient(155deg,#052b0c,#021705 55%,#010f03)}
 .big-game.game-squares{background:radial-gradient(circle at 14% 6%,rgba(64,125,255,.38),transparent 46%),linear-gradient(155deg,#002e9e,#011f75 55%,#01124a)}
 .big-game-pattern{position:absolute;inset:0;overflow:hidden;border-radius:20px;pointer-events:none}
 .pat-star{position:absolute;color:rgba(255,255,255,.11);font-size:30px;line-height:1}
 .pat-num{position:absolute;color:rgba(255,255,255,.10);font-size:36px;font-weight:800;line-height:1;direction:ltr}
-.game-logo{position:relative;z-index:1;text-align:center;margin:2px 0 22px;line-height:0}
+.game-logo{position:relative;z-index:1;text-align:center;margin:2px 0 4px;line-height:0}
 .game-logo svg{width:min(336px,84vw);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 12px 20px rgba(0,0,0,.35))}
 .game-entry-logo{text-align:center;line-height:0;margin-top:4px}
 .game-entry-logo svg{width:min(338px,86vw);height:auto;display:block;margin:0 auto}
 .entry-squares{background:radial-gradient(circle at 50% 0,rgba(64,125,255,.34),transparent 58%),linear-gradient(155deg,#002e9e,#011f75 58%,#01124a);border-radius:24px;padding:12px 10px 8px;margin-bottom:14px;box-shadow:var(--shadow)}
-.entry-auction{background:radial-gradient(circle at 82% 8%,rgba(255,255,255,.3),transparent 42%),linear-gradient(155deg,#22c55e,#15803d 55%,#065f2e);border-radius:24px;padding:14px 10px 6px;margin-bottom:14px;box-shadow:var(--shadow)}
+.entry-auction{background:radial-gradient(circle at 82% 8%,rgba(255,255,255,.3),transparent 42%),linear-gradient(155deg,#22c55e,#15803d 55%,#065f2e);border-radius:24px;padding:14px 10px 6px;margin-bottom:14px;box-shadow:var(--shadow);color:#fff}
 .game-entry-logo.small svg{width:min(232px,68vw)}
 .info-logo{text-align:center;line-height:0;margin:0 0 6px}
 .info-logo svg{width:min(252px,72vw);height:auto;display:block;margin:0 auto}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.big-game-actions{position:relative;display:flex;gap:12px;align-items:stretch}
+.big-game-actions{position:relative;z-index:2;display:flex;gap:12px;align-items:center;margin:0 0 18px}
 .start-play{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(8,20,55,.72);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:16px;font-size:23px;font-weight:800;padding:16px 10px;box-shadow:none}
 .start-play:hover{background:rgba(8,20,55,.88);border-color:#fff}
 .start-play svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.info-btn{flex:none;width:66px;display:flex;align-items:center;justify-content:center;background:rgba(8,20,55,.72);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:16px;box-shadow:none;padding:0}
-.info-btn:hover{background:rgba(8,20,55,.88);border-color:#fff}
-.info-btn svg{width:32px;height:32px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.big-game-tags{position:absolute;bottom:-17px;left:0;right:0;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 10px}
-.big-game-tags span{display:inline-flex;align-items:center;gap:6px;background:#0a1a3f;color:#dbe7ff;border:1.5px solid rgba(255,255,255,.3);border-radius:999px;padding:6px 15px;font-size:14px;font-weight:700;box-shadow:0 8px 18px rgba(0,0,0,.4)}
-.big-game-tags svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.new-badge{position:absolute;top:-16px;inset-inline-end:-6px;z-index:2;background:#ffd21f;color:#111827;font-weight:800;font-size:17px;border:3px solid #111827;border-radius:999px;padding:5px 22px;transform:rotate(-9deg);box-shadow:0 8px 18px rgba(0,0,0,.4)}
+/* ؟ button: glossy gold circle, bold dark ؟, green ring (Asir:
+   «غير شكل التعجب بطريقه افضل») — nothing like Lamma's square i. */
+.info-btn{flex:none;width:64px;height:64px;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 32% 26%,#ffe98a,#f5c542 46%,#d99a16 78%,#b97e0c);
+  color:#221600;border:3px solid #4ade80;border-radius:50%;padding:0;
+  box-shadow:inset 0 3px 5px rgba(255,255,255,.75),inset 0 -6px 9px rgba(120,72,0,.45),0 10px 20px rgba(0,0,0,.45)}
+.info-btn:hover{filter:brightness(1.07);border-color:#86efac}
+.info-btn:active{transform:scale(.96)}
+.plat-info-mark{font-size:36px;font-weight:900;line-height:1;margin-top:-4px;text-shadow:0 1px 0 rgba(255,255,255,.55)}
+/* Former card tags, now chips inside the ؟ sheet. */
+.info-tags{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0 6px}
+.info-tags span{display:inline-flex;align-items:center;gap:6px;background:#03150a;color:#dcfce7;border:1.5px solid rgba(74,222,128,.55);border-radius:999px;padding:6px 15px;font-size:14.5px;font-weight:700;box-shadow:0 6px 14px rgba(0,0,0,.35)}
+.info-tags svg{width:17px;height:17px;stroke:#4ade80;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* جديد badge sits on the bottom edge now that the buttons moved to
+   the top of the card, so it never collides with them. */
+.new-badge{position:absolute;bottom:-16px;inset-inline-end:18px;z-index:2;background:#ffd21f;color:#111827;font-weight:800;font-size:17px;border:3px solid #111827;border-radius:999px;padding:5px 22px;transform:rotate(-9deg);box-shadow:0 8px 18px rgba(0,0,0,.4)}
 .info-overlay{position:fixed;inset:0;z-index:50;background:rgba(2,6,20,.72);display:flex;align-items:flex-end;justify-content:center;padding:14px}
 .info-sheet{position:relative;width:min(520px,100%);max-height:86vh;overflow:auto;background:#0d1d42;color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:24px;padding:24px 22px 20px;box-shadow:0 24px 50px rgba(0,0,0,.55)}
 .info-sheet h2{margin:0 0 12px;font-size:27px;text-align:center}
@@ -550,9 +559,9 @@ body[data-platform] main{max-width:560px;padding-top:14px}
 .info-close{position:absolute;top:14px;inset-inline-end:14px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:none;font-size:17px;padding:0}
 @media(max-width:420px){
   .brand-logo svg{width:92px}
-  .big-game{padding:24px 14px 38px}
+  .big-game{padding:16px 14px 22px}
   .start-play{font-size:21px}
-  .info-btn{width:60px}
+  .info-btn{width:60px;height:60px}
 }
 
 /* ---------- Squares v2: colours, number-only board, action cards ---------- */
@@ -711,3 +720,118 @@ body[data-game="squares"]{--bg:#e6edff;--surface:#ffffff;--surface2:#eef3ff;--te
 .logo-squares .squares-logo-img,.logo-auction .auction-logo-img,.sq-entry-logo .squares-logo-img{border-radius:0;box-shadow:none}
 .game-logo.logo-squares,.game-logo.logo-auction{width:min(404px,94vw)}
 .sq-entry-logo{width:min(464px,100%)}
+
+/* ---------- v19 menu: same v18 layout, logo colours ----------
+   Asir: «خله نفس كذا بس تحط الشعار وغير لون القايمه خله قريبه من
+   الشعار وعدل على الايقونات عشان ما تصير نفس لمه» + «شي بسيط».
+   Layout/cards/tags unchanged from v18; menu colours follow the logo
+   (now the light theme below), and the icons
+   differ simply: gold play triangle in a green ring (not a gamepad),
+   gold ؟ in a ring (not i), two separate team figures. */
+/* Light platform theme (Asir, white logo version: «هذا الشعار عاجبني
+   مره وش رايك نخلي كل شي بالأبيض بس اهم شي ما يكون يعمي العين»).
+   Soft off-white with a faint green tint instead of pure white, dark
+   text; the two game cards keep their own green/blue artwork so they
+   pop on the light page. Nothing inside the games changes. */
+body[data-platform]{--bg:#f4f6f0;--surface:#fbfcf7;--surface2:#eef3e8;--text:#14261b;--muted:#5c7264;--line:#cfdec9;--moneybar-bg:rgba(244,246,240,.94);--input-bg:#ffffff;
+  background:
+    radial-gradient(560px 340px at 50% -80px,rgba(34,197,94,.14),transparent 65%),
+    radial-gradient(520px 420px at 8% 46%,rgba(245,197,66,.10),transparent 65%),
+    linear-gradient(180deg,#f7f8f1,#eef3e8 46%,#f4f6f0)}
+.platform-bar{padding:4px 2px 18px}
+.platform-logo{line-height:0}
+/* White logo asset has real transparency around the letters/controller
+   (white background removed, interior white details kept), so no
+   mask/box: it sits in the off-white page with just a soft shadow. */
+.platform-logo-img{width:min(262px,64vw);height:auto;display:block;
+  filter:drop-shadow(0 3px 8px rgba(20,60,35,.16))}
+.platform-count{background:rgba(255,255,255,.65);border:1.5px solid rgba(22,163,74,.55);color:#14532d;padding:6px 18px;font-size:15px;box-shadow:0 4px 12px rgba(20,60,35,.08)}
+body[data-platform] .big-game{border:2px solid rgba(20,60,35,.16);
+  box-shadow:0 18px 36px rgba(20,60,35,.20),0 4px 12px rgba(20,60,35,.12)}
+/* Card buttons simple and clean (Asir: «ابي تعدل عليها وتخليها بسيطه
+   وحلوه»): flat logo-green start button, white bold text, one simple
+   white play triangle; plain white ؟ circle with a green ring instead
+   of the glossy gold one. No extra decoration. */
+.start-play{background:#16a34a;color:#ffffff;border:2px solid rgba(255,255,255,.65);
+  box-shadow:0 8px 18px rgba(0,0,0,.25)}
+.start-play:hover{background:#15803d;border-color:#ffffff}
+.start-play .plat-play-icon{width:30px;height:30px;stroke:rgba(255,255,255,.85);fill:none;stroke-width:1.9}
+.start-play .plat-play-icon path{fill:#ffffff;stroke:#ffffff;stroke-width:1.4;stroke-linejoin:round}
+body[data-platform] .info-btn{background:#fbfcf7;color:#14532d;border:2.5px solid #16a34a;
+  box-shadow:0 8px 16px rgba(0,0,0,.22)}
+body[data-platform] .info-btn:hover{filter:none;background:#ffffff;border-color:#15803d}
+body[data-platform] .plat-info-mark{text-shadow:none}
+.new-badge{border-color:#14261b;box-shadow:0 8px 16px rgba(20,60,35,.22)}
+body[data-platform] .info-sheet{background:#fbfcf7;border-color:#cfdec9;color:#14261b;
+  box-shadow:0 24px 50px rgba(20,60,35,.28)}
+body[data-platform] .info-sheet p{color:#2c4234}
+body[data-platform] .info-overlay{background:rgba(20,38,27,.45)}
+body[data-platform] .info-close{background:#eef3e8;color:#14261b;border-color:#cfdec9}
+body[data-platform] .info-tags span{background:#e9f5ec;color:#14532d;border-color:rgba(22,163,74,.45);
+  box-shadow:0 4px 10px rgba(20,60,35,.10)}
+body[data-platform] .info-tags svg{stroke:#16a34a}
+
+/* ---------- v19 redo: question categories, glossy 3D pictures ---------- */
+.sq-cat-grid{grid-template-columns:repeat(3,1fr);gap:13px}
+.sq-cat-card{position:relative;padding:0;min-height:0;border-radius:22px;gap:0;overflow:hidden;
+  border:3px solid rgba(255,255,255,.28);background:#011a5e;color:#fff;
+  box-shadow:0 12px 24px rgba(0,0,0,.4),inset 0 2px 0 rgba(255,255,255,.25)}
+.sq-cat-card::before{display:none}
+.sq-cat-pic{display:block;width:100%;aspect-ratio:440/343;line-height:0;overflow:hidden}
+.sq-cat-art{width:100%;height:100%;object-fit:cover;display:block}
+.sq-cat-name{display:block;padding:10px 6px 12px;font-size:17.5px;font-weight:800;color:#fff;
+  background:linear-gradient(180deg,#02308f,#011a5e);text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.sq-cat-card.selected{outline:4px solid #ffd21f;border-color:#ffd21f;transform:scale(1.03);
+  box-shadow:0 0 0 3px rgba(255,210,31,.35),0 16px 30px rgba(0,0,0,.5)}
+.sq-cat-card.selected .sq-cat-name{background:linear-gradient(180deg,#ffe259,#ffb300);color:#4a2c00;text-shadow:none}
+.sq-cat-card .pick-check{top:9px;inset-inline-end:9px;width:32px;height:32px;background:#ffd21f;color:#4a2c00;
+  border:2.5px solid #fff3c4;box-shadow:0 5px 12px rgba(0,0,0,.45)}
+.sq-cat-card .pick-check svg{width:18px;height:18px}
+@media(max-width:560px){
+  .sq-cat-grid{grid-template-columns:repeat(2,1fr);gap:12px}
+  .sq-cat-name{font-size:17px;padding:9px 4px 11px}
+}
+
+/* ---------- v19: question modal in the center, glossy ---------- */
+.sq-modal-overlay{position:fixed;inset:0;z-index:60;background:rgba(2,4,36,.74);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px}
+.sq-modal{width:min(520px,100%);max-height:92vh;overflow:auto;border-radius:32px;padding:24px 20px 22px;color:#fff;text-align:center;
+  background:
+    radial-gradient(circle at 50% -10%,rgba(96,165,250,.55),transparent 56%),
+    radial-gradient(circle at 88% 108%,rgba(255,45,150,.28),transparent 55%),
+    linear-gradient(165deg,#0036b8,#011f75 58%,#01124a);
+  border:3px solid rgba(147,197,253,.75);
+  box-shadow:0 34px 64px rgba(0,0,0,.65),inset 0 2px 0 rgba(255,255,255,.35);animation:sqPop .22s ease-out}
+@keyframes sqPop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+.sq-modal-head{display:flex;align-items:center;justify-content:center;gap:10px}
+.sq-modal-cell{color:#cfe1ff;font-weight:800;font-size:16px}
+.sq-modal .sq-q-cat{box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.45);font-size:15px;padding:5px 18px}
+.sq-modal .sq-q-text{color:#fff;margin:18px 0 8px;font-size:27px;font-weight:800;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.sq-modal .sq-timer-wrap{text-align:right}
+.sq-modal .sq-timer-ring{width:104px;height:104px;box-shadow:0 10px 24px rgba(0,0,0,.45),inset 0 2px 0 rgba(255,255,255,.4)}
+.sq-modal .sq-timer-ring::before{background:#012a8f}
+.sq-modal .sq-timer-ring span{color:#fff;font-size:44px}
+.sq-modal .sq-timer{background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.35);height:13px}
+.sq-modal .sq-timer-num{color:#dbe7ff;font-size:17px;font-weight:800}
+.sq-modal-note{color:#cfe1ff;font-weight:700;line-height:1.8;margin:12px 4px 2px}
+.sq-modal-note.big{color:#fff;font-size:20px;font-weight:800}
+.sq-done-btn{background:linear-gradient(180deg,#ffe259,#ffb300)!important;color:#4a2c00!important;border:3px solid #fff3c4!important;
+  box-shadow:0 7px 0 #92600a,0 16px 28px rgba(0,0,0,.45);font-size:22px!important;font-weight:800;padding:17px!important;margin-top:16px;border-radius:999px!important}
+.sq-done-btn:active{transform:translateY(4px);box-shadow:0 3px 0 #92600a,0 10px 20px rgba(0,0,0,.45)}
+.sq-choices-title{text-align:right;font-weight:800;margin:14px 2px 0;color:#dbe7ff}
+.sq-modal .sq-choices{margin:9px 0 2px}
+.sq-choice{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.1));
+  border:2.5px solid rgba(255,255,255,.55);border-radius:18px;padding:15px 8px;font-size:18.5px;font-weight:800;line-height:1.5;
+  box-shadow:0 5px 0 rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.4)}
+.sq-modal .sq-correct-answer{background:linear-gradient(180deg,#ffe259,#ffd21f);color:#4a2c00;border:3px solid #fff3c4;
+  font-size:22px;font-weight:800;padding:14px;border-radius:20px;box-shadow:0 6px 0 #92600a,0 14px 26px rgba(0,0,0,.4)}
+.sq-award-row{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:16px 0 4px}
+.sq-award-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:98px;border-radius:24px;
+  border:3.5px solid rgba(255,255,255,.7);box-shadow:0 8px 0 rgba(0,0,0,.4),0 18px 30px rgba(0,0,0,.45),inset 0 3px 0 rgba(255,255,255,.5);
+  padding:14px 8px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.sq-award-btn:active{transform:translateY(4px);box-shadow:0 4px 0 rgba(0,0,0,.4),0 12px 22px rgba(0,0,0,.45),inset 0 3px 0 rgba(255,255,255,.5)}
+.sq-award-name{font-size:24px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.sq-award-btn small{font-size:13.5px;font-weight:800;opacity:.95}
+.sq-award-btn:disabled{opacity:.55}
+.sq-bothwrong-btn{width:100%;margin-top:16px;background:rgba(255,255,255,.1);color:#fff;border:2.5px solid rgba(255,255,255,.6);
+  box-shadow:0 5px 0 rgba(0,0,0,.35);font-size:18px;font-weight:800;padding:15px 10px;border-radius:999px}
+.sq-modal .spinner{border-color:rgba(255,255,255,.3);border-top-color:#ffd21f}
