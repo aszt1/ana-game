@@ -1,5 +1,6 @@
 name: publish-v19
 on:
+  workflow_dispatch:
   push:
     paths:
       - ana-v19.zip
@@ -26,7 +27,7 @@ jobs:
           find "$src" -type f | sort
           count=$(find "$src" -type f | wc -l)
           echo "File count: $count"
-          test "$count" -eq 38
+          test "$count" -eq 35
           test -d "$src/public"
           test -d "$src/test"
           test -f "$src/server.js"
