@@ -26,6 +26,11 @@
   function roundPosition(formation, round) {
     return formationPositions(formation)[round - 1] || null;
   }
+  // The match formation is random (never hand-picked) and the same for
+  // both teams: drawn once per match/room from the six formations.
+  function randomFormation(rnd) {
+    return FORMATIONS[Math.floor((rnd || Math.random)() * FORMATIONS.length)];
+  }
 
   function strength(squad) {
     if (!squad.length) return 0;
@@ -102,5 +107,5 @@
     return { action: 'bid', amount: currentBid + jump };
   }
 
-  return { FORMATIONS, formationPositions, roundPosition, strength, matchResult, shuffle, pickStar, pickRandomFree, pickStarForPosition, pickRandomFreeForPosition, aiDecision };
+  return { FORMATIONS, formationPositions, roundPosition, randomFormation, strength, matchResult, shuffle, pickStar, pickRandomFree, pickStarForPosition, pickRandomFreeForPosition, aiDecision };
 });

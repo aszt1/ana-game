@@ -21,8 +21,9 @@ function persistName(cat, seat, value) {
     if ((value || '').trim()) localStorage.setItem(nameKey(cat, seat), value.trim());
   } catch { /* storage unavailable: name just won't persist */ }
 }
-// One shared formation: both teams start with the same formation.
-let setup = { pool: 'random', budget: 25, names: [savedName('football', 0), savedName('football', 1)], formation: '1-2-1' };
+// The match formation is random and the same for both teams (drawn at
+// match start locally, or once by the server for an online room).
+let setup = { pool: 'random', budget: 25, names: [savedName('football', 0), savedName('football', 1)] };
 let game = null;
 let online = null;
 let joinCodePrefill = new URLSearchParams(location.search).get('room') || '';
@@ -283,7 +284,7 @@ function renderHome() {
     </div>
     <details class="how">
       <summary><span class="how-icon">${ICONS.trophy}</span> كيف تفوز؟</summary>
-      <p>قوتك هي <b>متوسط طاقة الخمسة</b> اللي جمعتهم، و<b>الأقوى يفوز دائمًا</b> بدون حظ. اللي يكسب السوم يدفع من فلوسه، والثاني ياخذ واحد عشوائي مجانًا. في الكورة الفريقان يبدؤون <b>بنفس التشكيلة</b>، وكل جولة لمركزها من الهجوم إلى الحارس: المعروض والعشوائي من نفس المركز. بعد 5 جولات مزاد تلعبون النتيجة.</p>
+      <p>قوتك هي <b>متوسط طاقة الخمسة</b> اللي جمعتهم، و<b>الأقوى يفوز دائمًا</b> بدون حظ. اللي يكسب السوم يدفع من فلوسه، والثاني ياخذ واحد عشوائي مجانًا. في الكورة <b>تشكيلة المباراة عشوائية ونفسها للفريقين</b>، وكل جولة لمركزها من الهجوم إلى الحارس: المعروض والعشوائي من نفس المركز. بعد 5 جولات مزاد تلعبون النتيجة.</p>
     </details>
   </div>`;
 }
@@ -358,8 +359,8 @@ function formationPitch(f) {
   });
   return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="1" y="1" width="${W-2}" height="${H-2}" rx="6" fill="#159a4c"/><line x1="1" y1="${H/2}" x2="${W-1}" y2="${H/2}" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><circle cx="${W/2}" cy="${H/2}" r="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><rect x="${W/2-16}" y="1" width="32" height="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><rect x="${W/2-16}" y="${H-10}" width="32" height="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/>${dots.join('')}</svg>`;
 }
-function formationGrid() {
-  return `<div class="formation-grid">${L.FORMATIONS.map(f => `<button class="formation-btn ${setup.formation === f ? 'selected' : ''}" onclick="setFormation('${f}')" aria-label="تشكيلة ${f}">${formationPitch(f)}<span class="formation-num">${f}</span></button>`).join('')}</div>`;
+function formationBanner(f) {
+  return `<div class="formation-banner">${formationPitch(f)}<span>تشكيلة المباراة: <b>${esc(f)}</b><small>عشوائية، ونفسها للفريقين</small></span></div>`;
 }
 function sourceGrid() {
   if (category === 'football') {
@@ -393,8 +394,7 @@ function renderSetup() {
       ${sourceGrid()}
       <h2>2 · ${nameLabel(0)}</h2>
       <input type="text" id="name0" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[0])}" oninput="nameTyped(0,this.value)">
-      ${category === 'football' ? `<label>التشكيلة (نفسها للفريقين)</label>${formationGrid()}
-      <p class="muted">الفريقان يبدؤون بنفس التشكيلة، وكل جولة لمركزها من الهجوم إلى الحارس.</p>` : ''}
+      ${category === 'football' ? `<p class="status-pill">تشكيلة المباراة <b>عشوائية</b> ونفسها للفريقين، وتظهر عند بدء اللعب. كل جولة لمركزها من الهجوم إلى الحارس.</p>` : ''}
       ${twoNames ? `<h2>3 · ${nameLabel(1)}</h2>
       <input type="text" id="name1" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[1])}" oninput="nameTyped(1,this.value)">` : ''}
       <h2>${twoNames ? '4' : '3'} · الميزانية</h2>
@@ -422,7 +422,7 @@ function renderJoin() {
         <p class="status-pill">طور اللعب: <b>${esc(meta.label)}</b> · الميزانية ${joinPreview.budget} ريال</p>
         <label>${esc(meta.teamLabel)}</label>
         <input type="text" id="joinName" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(joinForm.name)}" oninput="joinNameTyped(this.value)">
-        ${cat === 'football' ? `<p class="status-pill">التشكيلة: <b>${esc(joinPreview.formation || '1-2-1')}</b> (نفس تشكيلة صاحب الغرفة)</p>` : ''}
+        ${cat === 'football' ? formationBanner(joinPreview.formation || '1-2-1') : ''}
         <p></p><button class="primary" onclick="joinRoom()">دخول اللعبة</button>`
       : `<p></p><button class="primary" onclick="fetchJoinPreview()">التالي</button>`}
       <p class="muted">أو امسح باركود صاحبك بكاميرا جوالك وبيفتح رابط الغرفة هنا على طول.</p>
@@ -442,7 +442,6 @@ window.fetchJoinPreview = async () => {
   try {
     joinPreview = await api(`/api/rooms/${code}/preview`, { body: {} });
     category = joinPreview.category;
-    if (joinPreview.formation) setup.formation = joinPreview.formation;
     if (!joinForm.name) joinForm.name = savedName(category, 0);
   } catch (e) { errorMsg = e.message; joinPreview = null; }
   renderJoin();
@@ -450,7 +449,6 @@ window.fetchJoinPreview = async () => {
 
 window.setPool = id => { saveSetupInputs(); setup.pool = id; renderSetup(); };
 window.setBudget = b => { saveSetupInputs(); setup.budget = b; renderSetup(); };
-window.setFormation = f => { saveSetupInputs(); setup.formation = f; renderSetup(); };
 function saveSetupInputs() {
   const n0 = document.getElementById('name0'); if (n0 && n0.value.trim()) { setup.names[0] = n0.value; persistName(category, 0, n0.value); }
   const n1 = document.getElementById('name1'); if (n1 && n1.value.trim()) { setup.names[1] = n1.value; persistName(category, 1, n1.value); }
@@ -463,13 +461,14 @@ function startLocal() {
   const defaults = category === 'football' ? ['فريقي', mode === 'computer' ? 'الكمبيوتر' : 'الفريق الثاني']
     : category === 'cities' ? ['مدينتي', mode === 'computer' ? 'مدينة الكمبيوتر' : 'المدينة الثانية']
     : ['سفينتي', mode === 'computer' ? 'سفينة الكمبيوتر' : 'السفينة الثانية'];
+  const formation = L.randomFormation();
   game = {
-    category, pool: setup.pool, budget: setup.budget, formation: setup.formation, roundPos: null, phase: 'auction', round: 1,
+    category, pool: setup.pool, budget: setup.budget, formation, roundPos: null, phase: 'auction', round: 1,
     turn: 0, currentBid: 0, highBidder: null, star: null, usedIds: [],
     lastRound: null, result: null,
     teams: [0, 1].map(i => ({
       name: (setup.names[i] || '').trim() || defaults[i],
-      formation: setup.formation, money: setup.budget, spent: 0, squad: [],
+      formation, money: setup.budget, spent: 0, squad: [],
     })),
   };
   localStartRound();
@@ -527,7 +526,7 @@ window.startGame = async () => {
   saveSetupInputs(); errorMsg = '';
   if (mode !== 'online') return startLocal();
   try {
-    const data = await api('/api/rooms', { body: { name: setup.names[0], formation: setup.formation, category, pool: setup.pool, budget: setup.budget } });
+    const data = await api('/api/rooms', { body: { name: setup.names[0], category, pool: setup.pool, budget: setup.budget } });
     online = { code: data.code, token: data.token, poll: null };
     localStorage.setItem('ana-token-' + data.code, data.token);
     game = data.room;
@@ -542,7 +541,7 @@ window.joinRoom = async () => {
   joinForm = { code, name };
   persistName(category, 0, name);
   try {
-    // Server gives the guest the host's formation; guest sends only the name.
+    // Server drew the room's random formation; guest sends only the name.
     const data = await api(`/api/rooms/${code}/join`, { body: { name } });
     online = { code: data.code, token: data.token, poll: null };
     localStorage.setItem('ana-token-' + data.code, data.token);
@@ -618,7 +617,8 @@ function renderWaiting(g) {
   const link = `${location.origin}${location.pathname}?room=${online.code}`;
   app.innerHTML = `
     <h1>غرفتك جاهزة</h1>
-    <p class="muted">طور اللعب: <b>${esc(modeMeta(g.category).label)}</b>${g.category === 'football' ? ` · التشكيلة <b>${esc(g.formation || g.teams[0].formation)}</b> نفسها للفريقين` : ''} · خلّ صاحبك يمسح الباركود بكاميرا جواله، أو يفتح رابط الدخول، أو يكتب الكود في اللعبة</p>
+    <p class="muted">طور اللعب: <b>${esc(modeMeta(g.category).label)}</b> · خلّ صاحبك يمسح الباركود بكاميرا جواله، أو يفتح رابط الدخول، أو يكتب الكود في اللعبة</p>
+    ${g.category === 'football' ? formationBanner(g.formation || g.teams[0].formation) : ''}
     <div class="code-big">${esc(online.code)}</div>
     <div id="qr"></div>
     <button class="primary" onclick="copyInvite()">نسخ رابط الدخول</button>
@@ -640,6 +640,7 @@ function renderAuction(g) {
   app.innerHTML = `
     ${moneyBar(g)}
     ${poolBanner(g)}
+    ${g.category === 'football' ? formationBanner(g.formation || g.teams[0].formation) : ''}
     <h1>الجولة ${g.round} من 5${g.roundPos ? ': ' + ROUND_POS_AR[g.roundPos] : ''}</h1>
     ${itemCard(g.star)}
     <p class="status-pill">${g.currentBid
