@@ -79,6 +79,16 @@ async function main() {
     }
   }
   console.log('shared formation + position rounds ok for all 6 formations x 9 pools');
+  // randomFormation is kept for the future online tournament / stranger
+  // mode only; current modes pick one shared formation by hand.
+  assert.deepStrictEqual(
+    [0, 0.17, 0.34, 0.5, 0.67, 0.84, 0.999].map(v => L.randomFormation(() => v)),
+    [...L.FORMATIONS, L.FORMATIONS[5]], 'randomFormation covers exactly the six');
+  assert(appSrc.includes('setFormation') && appSrc.includes('formation-btn'),
+    'manual shared formation choice in UI');
+  assert(!appSrc.includes('L.randomFormation()'),
+    'random formation not used in current modes');
+  assert(appSrc.includes('تشكيلة المباراة'), 'match formation announced in UI');
 
   // --- result logic: stronger always wins, tie draws ---
   const sq = r => Array.from({ length: 5 }, () => ({ rating: r }));
@@ -136,7 +146,12 @@ async function main() {
     assert.strictEqual(home.status, 200);
     assert((await home.text()).includes('ANA'));
 
-    const created = await call('POST', '/api/rooms', { name: 'آسر', formation: '1-2-1', pool: 'saudi', budget: 25 });
+    // Host hand-picks one shared formation for both teams.
+    const created = await call('POST', '/api/rooms', { name: 'آسر', formation: '2-1-1', pool: 'saudi', budget: 25 });
+    const matchFormation = created.data.room.formation;
+    assert.strictEqual(matchFormation, '2-1-1', 'room uses the host-picked shared formation');
+    assert.deepStrictEqual(created.data.room.teams.map(t => t.formation),
+      [matchFormation, matchFormation], 'waiting room: same formation for both teams');
     assert.strictEqual(created.status, 201);
     const { code, token: hostToken } = created.data;
     assert.strictEqual(code.length, 8);
@@ -150,17 +165,17 @@ async function main() {
     assert(!JSON.stringify(wrong.data).includes('آسر'), 'room data leaked to wrong token');
 
     const hostPreview = await call('POST', `/api/rooms/${code}/preview`, {});
-    assert.strictEqual(hostPreview.data.formation, '1-2-1', 'preview shows host formation');
-    // Guest tries a different formation: server must force the host's.
-    const joined = await call('POST', `/api/rooms/${code}/join`, { name: 'حسن', formation: '2-1-1' });
+    assert.strictEqual(hostPreview.data.formation, matchFormation, 'preview shows the host-picked shared formation');
+    // Guest tries a different formation: server must force the room's.
+    const joined = await call('POST', `/api/rooms/${code}/join`, { name: 'حسن', formation: '1-3' });
     assert.strictEqual(joined.status, 200);
     const guestToken = joined.data.token;
     let room = joined.data.room;
     assert.strictEqual(room.phase, 'auction');
     assert(room.star && room.star.name, 'star presented');
-    assert.strictEqual(room.formation, '1-2-1');
-    assert.deepStrictEqual(room.teams.map(t => t.formation), ['1-2-1', '1-2-1'],
-      'both teams share the host formation online');
+    assert.strictEqual(room.formation, matchFormation, 'formation unchanged by joining');
+    assert.deepStrictEqual(room.teams.map(t => t.formation), [matchFormation, matchFormation],
+      'both teams share the host-picked formation online');
 
     // A third person cannot join a started room.
     assert.strictEqual((await call('POST', `/api/rooms/${code}/join`, { name: 'ثالث' })).status, 409);
@@ -170,7 +185,7 @@ async function main() {
     for (let round = 1; round <= 5; round++) {
       let view = (await call('GET', `/api/rooms/${code}`, null, hostToken)).data.room;
       assert.strictEqual(view.phase, 'auction');
-      const wantPos = L.roundPosition('1-2-1', round);
+      const wantPos = L.roundPosition(matchFormation, round);
       assert.strictEqual(view.roundPos, wantPos, 'round position announced');
       assert.strictEqual(view.star.pos, wantPos, 'star from round position');
       const opener = view.turn;
@@ -197,7 +212,7 @@ async function main() {
     assert.strictEqual(room.phase, 'finished');
     for (const t of room.teams) {
       assert.strictEqual(t.squad.map(x => x.pos).sort().join(','),
-        L.formationPositions('1-2-1').slice().sort().join(','), 'final squad positions match formation');
+        L.formationPositions(matchFormation).slice().sort().join(','), 'final squad positions match formation');
     }
     assert(room.result && typeof room.result.strengthA === 'number');
     const stronger = room.result.strengthA === room.result.strengthB ? null

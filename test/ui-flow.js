@@ -14,25 +14,38 @@ assert(!appEl.innerHTML.includes('نفس الجوال'));
 assert(appEl.innerHTML.includes('اختر الطور'));
 ctx.chooseMode('same');
 assert(appEl.innerHTML.includes('مدن ومعالم')&&appEl.innerHTML.includes('بحر'));
-// Same-device football: ONE formation choice shared by both teams.
-ctx.renderHome(); ctx.chooseMode('same'); ctx.setCategory('football');
-assert((appEl.innerHTML.match(/formation-btn/g)||[]).length===6,'one formation grid for both teams');
-assert(appEl.innerHTML.includes('نفسها للفريقين'),'shared formation label');
-ctx.setFormation('2-2');
-assert(appEl.innerHTML.includes('التشكيلة (نفسها للفريقين)'));
+// Football setup: one shared formation picked by hand in every current
+// mode (friend room host / same device / vs computer); random formation
+// is reserved for the future online tournament / stranger mode.
+for(const m of ['same','computer','online']){
+  ctx.renderHome(); ctx.chooseMode(m); ctx.setCategory('football');
+  assert.strictEqual((appEl.innerHTML.match(/formation-btn/g)||[]).length,6,m+': six formation buttons');
+  assert(appEl.innerHTML.includes('التشكيلة (نفسها للفريقين)'),m+': shared formation heading');
+}
+assert.strictEqual(typeof ctx.setFormation,'function','setFormation handler exists');
+ctx.renderHome(); ctx.chooseMode('same'); ctx.setCategory('football'); ctx.setFormation('2-2');
+assert(appEl.innerHTML.includes("formation-btn selected")&&appEl.innerHTML.includes('2-2'),'picked formation marked selected');
 for(const cat of ['football','cities','sea']){
   ctx.renderHome(); ctx.chooseMode('same'); ctx.setCategory(cat);
   if(cat==='football'){ ctx.setPool('england'); ctx.setFormation('1-2-1'); }
   ctx.startGame();
   assert(appEl.innerHTML.includes('الجولة 1 من 5'),cat+' auction');
-  if(cat==='football') assert(appEl.innerHTML.includes('الجولة 1 من 5: هجوم'),'round 1 is attack');
+  let matchFormation=null, roundWords=null;
+  if(cat==='football'){
+    const m=appEl.innerHTML.match(/تشكيلة المباراة: <b>([0-9-]+)<\/b>/);
+    assert(m,'match formation banner at first round');
+    matchFormation=m[1];
+    assert.strictEqual(matchFormation,'1-2-1','hand-picked shared formation in match');
+    const posAr={FWD:'هجوم',MID:'وسط',DEF:'دفاع',GK:'حارس'};
+    roundWords=ctx.ANA_LOGIC.formationPositions(matchFormation).map(p=>posAr[p]);
+    assert(appEl.innerHTML.includes('الجولة 1 من 5: هجوم'),'round 1 is attack');
+  }
   assert(appEl.innerHTML.includes('باقي'),cat+' money');
-  const roundWords=['هجوم','وسط','وسط','دفاع','حارس'];
   for(let i=0;i<5;i++){
     if(cat==='football') assert(appEl.innerHTML.includes('الجولة '+(i+1)+' من 5: '+roundWords[i]),'football round '+(i+1)+' position');
     ctx.doPass(); assert(appEl.innerHTML.includes('نهاية الجولة'),cat+' roundEnd'); ctx.doNext();
   }
-  if(cat==='football') assert((appEl.innerHTML.match(/\(1-2-1\)/g)||[]).length===2,'same formation shown for both teams in result');
+  if(cat==='football') assert((appEl.innerHTML.match(new RegExp('\\('+matchFormation.replace(/-/g,'\\-')+'\\)','g'))||[]).length===2,'same hand-picked formation shown for both teams in result');
   assert(appEl.innerHTML.includes('النتيجة النهائية'),cat+' result');
   assert(appEl.innerHTML.includes('ليش'),cat+' why');
   assert(!appEl.innerHTML.includes('squad-cards'),cat+' no cards below');
