@@ -53,4 +53,9 @@ for(const cat of ['football','cities','sea']){
 }
 ctx.renderFriend();
 assert(appEl.innerHTML.includes('إنشاء غرفة')&&appEl.innerHTML.includes('الدخول بكود أو باركود'));
+ctx.chooseJoin();
+assert(appEl.innerHTML.includes('امسح الباركود'),'join screen has in-page scan button');
+assert(appEl.innerHTML.includes('startBarcodeScanner'),'scan button wired');
+assert(appEl.innerHTML.includes('كود الغرفة (8 حروف وأرقام)'),'manual code entry remains');
+assert(appEl.innerHTML.includes('بكاميرا جوالك'),'phone-camera alternative remains');
 console.log('DOM FLOW OK');

@@ -90,6 +90,26 @@ async function main() {
     'random formation not used in current modes');
   assert(appSrc.includes('تشكيلة المباراة'), 'match formation announced in UI');
 
+  // --- in-page barcode scanner: QR text parsing + scan button wiring ---
+  assert.strictEqual(L.parseRoomCode('NA46HFNM'), 'NA46HFNM', 'bare code');
+  assert.strictEqual(L.parseRoomCode(' na46hfnm '), 'NA46HFNM', 'bare code lower/space');
+  assert.strictEqual(L.parseRoomCode('https://ana-game-h9qz.onrender.com/?room=NA46HFNM'), 'NA46HFNM', 'invite link');
+  assert.strictEqual(L.parseRoomCode('https://ana-game-h9qz.onrender.com/?room=na46hfnm&x=1'), 'NA46HFNM', 'invite link lower + extra param');
+  assert.strictEqual(L.parseRoomCode('?room=ABCD2345'), 'ABCD2345', 'partial link');
+  assert.strictEqual(L.parseRoomCode('https://example.com/hello'), null, 'foreign QR rejected');
+  assert.strictEqual(L.parseRoomCode('SHORT'), null, 'short text rejected');
+  assert.strictEqual(L.parseRoomCode('TOOLONGCODE9'), null, 'long text rejected');
+  assert.strictEqual(L.parseRoomCode('https://x.test/?room=SHORT'), null, 'short room param rejected');
+  assert.strictEqual(L.parseRoomCode(''), null, 'empty rejected');
+  assert.strictEqual(L.parseRoomCode(null), null, 'null rejected');
+  assert(appSrc.includes('امسح الباركود'), 'scan button label present');
+  assert(appSrc.includes('startBarcodeScanner') && appSrc.includes('getUserMedia'), 'camera scanner wired');
+  assert(appSrc.includes('window.jsQR') && appSrc.includes('parseRoomCode'), 'jsQR decode + parse wired');
+  assert(appSrc.includes('cancelBarcodeScanner') && appSrc.includes('stopBarcodeScanner'), 'scanner cancel/stop present');
+  const indexSrc = fs.readFileSync(require('path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert(indexSrc.includes('jsqr@1.4.0/dist/jsQR.min.js'), 'jsQR CDN pinned in index');
+  console.log('barcode scanner parse + wiring ok');
+
   // --- result logic: stronger always wins, tie draws ---
   const sq = r => Array.from({ length: 5 }, () => ({ rating: r }));
   assert.strictEqual(L.matchResult(sq(90.2), sq(90)).winner, 0);
