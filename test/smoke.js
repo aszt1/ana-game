@@ -172,15 +172,23 @@ async function main() {
     assert.strictEqual(home.status, 200);
     const homeText = await home.text();
     assert(homeText.includes('ANA'));
-    assert(homeText.includes('النسخة 17'), 'version footer shown');
+    assert(homeText.includes('النسخة 18'), 'version footer shown');
     assert.strictEqual(home.headers.get('cache-control'), 'no-cache', 'HTML revalidates');
-    for (const f of ['/app.js', '/style.css', '/players.js', '/items.js', '/manifest.webmanifest']) {
+    for (const f of ['/app.js', '/style.css', '/players.js', '/items.js', '/questions.js', '/squares.js', '/manifest.webmanifest']) {
       const r = await fetch(base + f);
       assert.strictEqual(r.headers.get('cache-control'), 'no-cache', f + ' revalidates');
       await r.text();
     }
+    const logo = await fetch(base + '/squares-logo.jpg?v=18');
+    assert.strictEqual(logo.status, 200, 'squares logo served');
+    assert((logo.headers.get('content-type') || '').includes('image/jpeg'), 'squares logo is jpeg');
+    await logo.arrayBuffer();
+    const auctionLogo = await fetch(base + '/auction-logo.jpg?v=18');
+    assert.strictEqual(auctionLogo.status, 200, 'auction logo served');
+    assert((auctionLogo.headers.get('content-type') || '').includes('image/jpeg'), 'auction logo is jpeg');
+    await auctionLogo.arrayBuffer();
     const ver = await fetch(base + '/api/version');
-    assert.strictEqual((await ver.json()).version, 17, 'version endpoint');
+    assert.strictEqual((await ver.json()).version, 18, 'version endpoint');
     assert.strictEqual(ver.headers.get('cache-control'), 'no-store');
 
     // Host hand-picks one shared formation for both teams.
