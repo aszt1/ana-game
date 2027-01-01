@@ -19,6 +19,8 @@ function roomPoolItems(room) {
   return room.category === 'football' ? poolPlayers(room.pool) : itemsData.modeItems(room.category, room.pool);
 }
 const logic = require('./public/logic.js');
+const questionsBank = require('./public/questions.js');
+const squares = require('./public/squares.js');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_FILE = process.env.ANA_DATA_FILE || path.join(__dirname, 'data', 'rooms.json');
@@ -78,8 +80,13 @@ function publicPlayer(p) {
   return p ? { id: p.id, name: p.name, en: p.en, pos: p.pos || null, sub: p.sub || null, kind: p.kind || 'football', rating: p.rating, cat: p.cat, photo: p.photo } : null;
 }
 function roomView(room, viewerIdx) {
+  if (room.gameType === 'squares') {
+    squares.applyTimeout(room.squares, Date.now(), 2000);
+    return { code: room.code, ...squares.view(room.squares, viewerIdx) };
+  }
   return {
     code: room.code,
+    gameType: 'auction',
     category: room.category || 'football',
     pool: room.pool,
     formation: room.formation || (room.teams[0] && room.teams[0].formation) || '1-2-1',
@@ -229,6 +236,31 @@ async function handleApi(req, res, url) {
   if (req.method === 'POST' && parts.length === 2) {
     const body = await readBody(req).catch(() => null);
     if (!body) return sendJson(res, 400, { error: 'bad request' });
+    if (body.game === 'squares') {
+      const validCats = questionsBank.CATEGORIES.map(c => c.id);
+      const cats = Array.isArray(body.categories)
+        ? [...new Set(body.categories.filter(c => validCats.includes(c)))] : [];
+      if (cats.length !== 5) return sendJson(res, 400, { error: 'اختر 5 أنواع أسئلة' });
+      const times = [body.times && body.times[0], body.times && body.times[1]]
+        .map(t => squares.TIMES.includes(Number(t)) ? Number(t) : 30);
+      const code = makeCode();
+      const token = makeToken();
+      // Host picks their own colour; the guest picks theirs on joining
+      // and can never take the host's (checked again at join time).
+      const hostColor = squares.isColor(body.color) ? body.color : 'blue';
+      const guestDefault = hostColor === 'red' ? 'blue' : 'red';
+      const state = squares.newGame(
+        { names: [body.name, ''], times, categories: cats, colors: [hostColor, guestDefault] },
+        questionsBank);
+      state.phase = 'waiting';
+      const room = {
+        code, gameType: 'squares', phase: 'waiting', squares: state,
+        createdAt: Date.now(), finishedAt: null,
+        teams: [{ tokenHash: hashToken(token) }, { tokenHash: null }],
+      };
+      rooms.set(code, room); saveRooms();
+      return sendJson(res, 201, { code, token, room: roomView(room, 0) });
+    }
     const budget = body.budget === 20 ? 20 : 25;
     const category = MODE_POOLS[body.category] ? body.category : 'football';
     const pool = MODE_POOLS[category].includes(body.pool) ? body.pool : 'random';
@@ -241,7 +273,7 @@ async function handleApi(req, res, url) {
     const host = newTeam(body, budget, formation);
     host.tokenHash = hashToken(token);
     const room = {
-      code, category, pool, budget, formation, roundPos: null, phase: 'waiting', round: 1, turn: 0,
+      code, gameType: 'auction', category, pool, budget, formation, roundPos: null, phase: 'waiting', round: 1, turn: 0,
       currentBid: 0, highBidder: null, starId: null, usedIds: [],
       lastRound: null, result: null, createdAt: Date.now(), finishedAt: null,
       teams: [host, newTeam({ name: '' }, budget, formation)],
@@ -260,7 +292,16 @@ async function handleApi(req, res, url) {
     if (rateLimited(req.socket.remoteAddress || 'unknown')) return sendJson(res, 429, { error: 'محاولات كثيرة، انتظر شوي' });
     if (!room) return sendJson(res, 404, { error: 'ما لقينا غرفة بهذا الكود' });
     if (room.phase !== 'waiting') return sendJson(res, 409, { error: 'الغرفة بدأت أو امتلأت' });
-    return sendJson(res, 200, { category: room.category || 'football', pool: room.pool, budget: room.budget, formation: room.formation || room.teams[0].formation });
+    if (room.gameType === 'squares') {
+      return sendJson(res, 200, {
+        gameType: 'squares',
+        categories: room.squares.categories,
+        times: room.squares.times,
+        // Only the host's colour, so the guest cannot pick the same one.
+        hostColor: room.squares.teams[0].color,
+      });
+    }
+    return sendJson(res, 200, { gameType: 'auction', category: room.category || 'football', pool: room.pool, budget: room.budget, formation: room.formation || room.teams[0].formation });
   }
 
   // POST /api/rooms/:code/join — only while waiting for the second player.
@@ -271,6 +312,23 @@ async function handleApi(req, res, url) {
     const body = await readBody(req).catch(() => null);
     if (!body) return sendJson(res, 400, { error: 'bad request' });
     const token = makeToken();
+    if (room.gameType === 'squares') {
+      // Guest writes their own team name and picks their own colour;
+      // categories/times are the host's. Same colour as the host is
+      // refused here (single-threaded check, so no race can slip past).
+      const guestColor = squares.isColor(body.color) ? body.color : null;
+      if (guestColor && guestColor === room.squares.teams[0].color) {
+        return sendJson(res, 409, { error: 'هذا اللون مأخوذ من الفريق الثاني، اختر لونًا ثانيًا' });
+      }
+      if (guestColor) squares.setTeamColor(room.squares, 1, guestColor);
+      room.squares.teams[1].name =
+        String(body.name || 'الفريق الثاني').slice(0, 24) || 'الفريق الثاني';
+      room.teams[1] = { tokenHash: hashToken(token) };
+      room.phase = 'playing';
+      room.squares.phase = 'choose';
+      saveRooms();
+      return sendJson(res, 200, { code, token, room: roomView(room, 1) });
+    }
     // Guest always gets the host's shared formation, whatever they sent.
     const guest = newTeam(body, room.budget, room.formation || room.teams[0].formation);
     guest.tokenHash = hashToken(token);
@@ -285,6 +343,33 @@ async function handleApi(req, res, url) {
   if (me === -1) return sendJson(res, 403, { error: 'forbidden' }); // no room data leaks
 
   if (req.method === 'GET' && parts.length === 3) {
+    return sendJson(res, 200, { room: roomView(room, me) });
+  }
+  if (req.method === 'POST' && action === 'sq') {
+    if (room.gameType !== 'squares') return sendJson(res, 409, { error: 'هذي مو غرفة تحدي المربعات' });
+    const body = await readBody(req).catch(() => null);
+    if (!body) return sendJson(res, 400, { error: 'bad request' });
+    const st = room.squares;
+    const now = Date.now();
+    squares.applyTimeout(st, now, 2000);
+    try {
+      switch (body.action) {
+        case 'choose': squares.chooseCell(st, questionsBank, me, Number(body.cell), now); break;
+        case 'answer': squares.submitAnswer(st, me, body.text, now); break;
+        case 'verdict': squares.setVerdict(st, Number(body.team), !!body.correct); break;
+        case 'confirm': squares.confirmReveal(st, questionsBank, now); break;
+        case 'options': squares.useOptions(st, me); break;
+        case 'change': squares.useChange(st, questionsBank, me, now); break;
+        case 'unarm': squares.disarmCard(st, me); break;
+        case 'steal': squares.useSteal(st, me, Number(body.cell), now); break;
+        default: return sendJson(res, 400, { error: 'حركة غير معروفة' });
+      }
+    } catch (e) {
+      if (e.isGameError) return sendJson(res, 409, { error: e.message });
+      throw e;
+    }
+    if (st.phase === 'finished' && !room.finishedAt) room.finishedAt = st.finishedAt || now;
+    saveRooms();
     return sendJson(res, 200, { room: roomView(room, me) });
   }
   if (req.method === 'POST' && action === 'bid') {
@@ -332,7 +417,7 @@ function createServer() {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     try {
-      if (url.pathname === '/api/version') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ version: 17 })); }
+      if (url.pathname === '/api/version') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ version: 18 })); }
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
       if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
       return serveStatic(req, res, url.pathname);
