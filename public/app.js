@@ -9,7 +9,18 @@ const MODES = ITEMS.MODES;
 
 let mode = null;            // computer | same | online
 let category = 'football';  // football | cities | sea
-let setup = { pool: 'random', budget: 25, names: ['', ''], formations: ['1-2-1', '1-2-1'] };
+// Last team/city/ship name stays written: kept only in this browser
+// (localStorage, one per category and seat), prefilled next setup, editable.
+const nameKey = (cat, seat) => `ana-name-${cat}-${seat}`;
+function savedName(cat, seat) {
+  try { return localStorage.getItem(nameKey(cat, seat)) || ''; } catch { return ''; }
+}
+function persistName(cat, seat, value) {
+  try {
+    if ((value || '').trim()) localStorage.setItem(nameKey(cat, seat), value.trim());
+  } catch { /* storage unavailable: name just won't persist */ }
+}
+let setup = { pool: 'random', budget: 25, names: [savedName('football', 0), savedName('football', 1)], formations: ['1-2-1', '1-2-1'] };
 let game = null;
 let online = null;
 let joinCodePrefill = new URLSearchParams(location.search).get('room') || '';
@@ -111,7 +122,7 @@ function miniCard(p, extraStyle) {
   const initials = p.en.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   return `<div class="slot" style="background:linear-gradient(165deg,${cat.color},${cat.color2})${extraStyle ? ';' + extraStyle : ''}">
     ${p.photo ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" onerror="this.outerHTML='<span class=slot-initials>${esc(initials)}</span>'">` : `<span class="slot-initials">${esc(initials)}</span>`}
-    <b>${esc(p.name)}</b><span class="slot-rating">${p.rating}</span>
+    <b>${esc(p.name)}</b><span class="slot-cat">${esc(cat.label)}</span><span class="slot-rating">${p.rating}</span>
   </div>`;
 }
 
@@ -125,7 +136,7 @@ function pitch(t) {
       let p = t.squad.find(x => x.pos === pos && !used.has(x.id))
            || t.squad.find(x => !used.has(x.id));
       if (p) used.add(p.id);
-      slots.push(p ? miniCard(p) : '<div class="slot empty">—</div>');
+      slots.push(p ? `<div class="pitch-card">${itemCard(p)}</div>` : '<div class="slot empty">—</div>');
     }
     return `<div class="row">${slots.join('')}</div>`;
   }).join('');
@@ -322,8 +333,11 @@ function renderCategory() {
 window.setCategory = c => {
   category = c;
   setup.pool = 'random';
+  setup.names = [savedName(c, 0), savedName(c, 1)];
   renderSetup();
 };
+window.nameTyped = (seat, value) => { setup.names[seat] = value; persistName(category, seat, value); };
+window.joinNameTyped = value => { joinForm.name = value; if (category) persistName(category, 0, value); };
 
 // ---------- Setup ----------
 const POOL_SHORT = { saudi:'السعودي', asia:'آسيا', europe:'أوروبا', england:'الإنجليزي', spain:'الإسباني', italy:'الإيطالي', germany:'الألماني', france:'الفرنسي', random:'عشوائي' };
@@ -374,10 +388,10 @@ function renderSetup() {
       <h2>1 · ${sourceTitle}</h2>
       ${sourceGrid()}
       <h2>2 · ${nameLabel(0)}</h2>
-      <input type="text" id="name0" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[0])}">
+      <input type="text" id="name0" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[0])}" oninput="nameTyped(0,this.value)">
       ${category === 'football' ? `<label>التشكيلة</label>${formationGrid(0)}` : ''}
       ${twoNames ? `<h2>3 · ${nameLabel(1)}</h2>
-      <input type="text" id="name1" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[1])}">
+      <input type="text" id="name1" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[1])}" oninput="nameTyped(1,this.value)">
       ${category === 'football' ? `<label>التشكيلة</label>${formationGrid(1)}` : ''}` : ''}
       <h2>${twoNames ? '4' : '3'} · الميزانية</h2>
       <div class="chips">
@@ -403,7 +417,7 @@ function renderJoin() {
       ${joinPreview ? `
         <p class="status-pill">طور اللعب: <b>${esc(meta.label)}</b> · الميزانية ${joinPreview.budget} ريال</p>
         <label>${esc(meta.teamLabel)}</label>
-        <input type="text" id="joinName" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(joinForm.name)}">
+        <input type="text" id="joinName" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(joinForm.name)}" oninput="joinNameTyped(this.value)">
         ${cat === 'football' ? `<label>تشكيلتك</label>${formationGrid(1)}` : ''}
         <p></p><button class="primary" onclick="joinRoom()">دخول اللعبة</button>`
       : `<p></p><button class="primary" onclick="fetchJoinPreview()">التالي</button>`}
@@ -424,6 +438,7 @@ window.fetchJoinPreview = async () => {
   try {
     joinPreview = await api(`/api/rooms/${code}/preview`, { body: {} });
     category = joinPreview.category;
+    if (!joinForm.name) joinForm.name = savedName(category, 0);
   } catch (e) { errorMsg = e.message; joinPreview = null; }
   renderJoin();
 };
@@ -435,8 +450,8 @@ window.setFormation = (i, f) => {
   if (mode === 'online' && joinScreen) renderJoin(); else renderSetup();
 };
 function saveSetupInputs() {
-  const n0 = document.getElementById('name0'); if (n0) setup.names[0] = n0.value;
-  const n1 = document.getElementById('name1'); if (n1) setup.names[1] = n1.value;
+  const n0 = document.getElementById('name0'); if (n0 && n0.value.trim()) { setup.names[0] = n0.value; persistName(category, 0, n0.value); }
+  const n1 = document.getElementById('name1'); if (n1 && n1.value.trim()) { setup.names[1] = n1.value; persistName(category, 1, n1.value); }
   const jc = document.getElementById('joinCode'); if (jc) joinForm.code = jc.value;
   const jn = document.getElementById('joinName'); if (jn) joinForm.name = jn.value;
 }
@@ -518,6 +533,7 @@ window.joinRoom = async () => {
   const nameEl = document.getElementById('joinName');
   const name = nameEl ? nameEl.value : joinForm.name;
   joinForm = { code, name };
+  persistName(category, 0, name);
   try {
     const data = await api(`/api/rooms/${code}/join`, { body: { name, formation: setup.formations[1] } });
     online = { code: data.code, token: data.token, poll: null };

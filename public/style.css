@@ -309,3 +309,24 @@ body[data-mode="sea"]{--bg:#e8f4fc;--accent:#0284c7;--accent-dark:#0369a1;--acce
 /* Sea cards float at slightly different depths on the water */
 .sea-scene{padding-top:56px;padding-bottom:44px}
 .sea-scene .slot{border-radius:14px;min-height:158px}
+
+/* ---------- Result pitch cards: same card as the auction, scaled ---------- */
+.pitch{padding:22px 8px}
+.pitch .row{gap:8px;margin:14px 0;flex-wrap:nowrap}
+.pitch-card{flex:1 1 0;min-width:0;max-width:168px}
+.pitch-card .card{border-radius:16px}
+.pitch-card .card-photo{height:104px}
+.pitch-card .card-photo .initials{font-size:42px}
+.pitch-card .card .rating{top:8px;inset-inline-start:9px}
+.pitch-card .card .rating .num{font-size:26px}
+.pitch-card .card .rating .pos{font-size:10.5px;padding:1px 8px;margin-top:3px}
+.pitch-card .card .cat{top:9px;inset-inline-end:8px;font-size:9.5px;padding:3px 7px;max-width:58%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pitch-card .card-body{padding:9px 5px 11px}
+.pitch-card .card .pname{font-size:16.5px;line-height:1.4}
+.pitch-card .card .pen{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pitch .slot.empty{display:flex;align-items:center;justify-content:center;min-height:150px;flex:1 1 0;max-width:168px}
+/* Scene cards keep towers/floating, with the category written like the auction card */
+.scene .slot img,.scene .slot .slot-initials{height:62px}
+.scene .slot-cat{font-size:9px;font-weight:700;background:rgba(0,0,0,.42);border-radius:999px;padding:1px 7px;line-height:1.7;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:1}
+.city-scene .slot::after{inset:104px 5px 30px}
+.sea-scene .slot{min-height:172px}
