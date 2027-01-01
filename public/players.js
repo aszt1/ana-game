@@ -669,7 +669,7 @@
   };
 
   const pools = [
-    { id: 'saudi',   label: 'الدوري السعودي', badge: 'SA', color: '#0a7d4f', logo: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Saudi_Pro_League_Logo.svg/330px-Saudi_Pro_League_Logo.svg.png' },
+    { id: 'saudi',   label: 'الدوري السعودي', badge: 'SA', color: '#0a7d4f', logo: 'https://thumb.wikimedia.org/wikipedia/en/thumb/7/75/Roshn_Saudi_League_Logo.svg/330px-Roshn_Saudi_League_Logo.svg.png' },
     { id: 'asia',    label: 'آسيا',            badge: 'AS', color: '#a16207', logo: 'https://thumb.wikimedia.org/wikipedia/en/thumb/d/d7/AFC_Champions_League_Elite_logo.svg/330px-AFC_Champions_League_Elite_logo.svg.png' },
     { id: 'europe',  label: 'أوروبا',          badge: 'EU', color: '#1d4ed8', logo: 'https://thumb.wikimedia.org/wikipedia/en/thumb/f/f5/UEFA_Champions_League.svg/330px-UEFA_Champions_League.svg.png' },
     { id: 'england', label: 'الدوري الإنجليزي', badge: 'EN', color: '#5b21b6', logo: 'https://thumb.wikimedia.org/wikipedia/en/thumb/f/f2/Premier_League_Logo.svg/330px-Premier_League_Logo.svg.png' },

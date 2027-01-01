@@ -73,6 +73,7 @@ const ICONS = {
   city: '<svg viewBox="0 0 24 24"><path d="M4 21V9h6v12M10 21V4h7v17M17 21v-8h3v8M2.5 21h19M7 12h.01M7 15.5h.01M13.5 8h.01M13.5 11.5h.01M13.5 15h.01"/></svg>',
   wave: '<svg viewBox="0 0 24 24"><path d="M2.5 9c2.4-2.4 4.8-2.4 7.2 0s4.8 2.4 7.1 0 3.4-2 4.7-1.2M2.5 14.5c2.4-2.4 4.8-2.4 7.2 0s4.8 2.4 7.1 0 3.4-2 4.7-1.2M2.5 20c2.4-2.4 4.8-2.4 7.2 0s4.8 2.4 7.1 0 3.4-2 4.7-1.2"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.2" r="1.6" fill="currentColor" stroke="none"/></svg>',
+  shuffle: '<svg viewBox="0 0 24 24"><path d="M3 6h4l10 12h4M3 18h4l2.5-3M14.5 9 17 6h4M18 3.5 21 6l-3 2.5M18 15.5 21 18l-3 2.5"/></svg>',
   trophy: '<svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4.5a2.5 2.5 0 0 0 2.6 4.4M17 5h2.5a2.5 2.5 0 0 1-2.6 4.4M12 14v3M8.5 20.5h7M10 17h4l.7 3.5H9.3L10 17Z"/></svg>',
 };
 
@@ -353,7 +354,6 @@ window.nameTyped = (seat, value) => { setup.names[seat] = value; persistName(cat
 window.joinNameTyped = value => { joinForm.name = value; if (category) persistName(category, 0, value); };
 
 // ---------- Setup ----------
-const POOL_SHORT = { saudi:'السعودي', asia:'آسيا', europe:'أوروبا', england:'الإنجليزي', spain:'الإسباني', italy:'الإيطالي', germany:'الألماني', france:'الفرنسي', random:'عشوائي' };
 function formationPitch(f) {
   const parts = f.split('-').map(Number);
   const rows = [1, ...parts];
@@ -378,21 +378,85 @@ function formationGrid() {
     </button>`).join('')}</div>
   <p class="muted">تشكيلة وحدة للفريقين، وكل جولة لمركزها من الهجوم إلى الحارس.</p>`;
 }
+const POOL_SHORT = { saudi:'السعودي', asia:'آسيا', europe:'أوروبا', england:'الإنجليزي', spain:'الإسباني', italy:'الإيطالي', germany:'الألماني', france:'الفرنسي', random:'عشوائي' };
+// Big source cards in the Space style Asir approved: coloured top strip,
+// large white logo/photo box, full name, small star examples underneath.
+// The six leagues in two columns, then Asia / all Europe / random smaller.
+const LEAGUE_CARDS = [
+  { id: 'saudi',   strip: '#16a34a', stars: 'رونالدو، بنزيما، سالم الدوسري' },
+  { id: 'england', strip: '#6d28d9', stars: 'هالاند، صلاح، بالمر' },
+  { id: 'spain',   strip: '#dc2626', stars: 'مبابي، يامال، بيلينغهام' },
+  { id: 'italy',   strip: '#0284c7', stars: 'لاوتارو، لياو، دي بروين' },
+  { id: 'germany', strip: '#b91c1c', stars: 'هاري كين، موسيالا، كيميش' },
+  { id: 'france',  strip: '#1e3a8a', stars: 'ديمبيلي، حكيمي، كفاراتسخيليا' },
+];
+const LEAGUE_ALT = [
+  { id: 'asia',   label: 'آسيا',       strip: '#0d9488' },
+  { id: 'europe', label: 'أوروبا كلها', strip: '#1d4ed8' },
+  { id: 'random', label: 'عشوائي',     strip: '#d97706' },
+];
+function itemPhoto(kind, name) {
+  const found = (kind === 'cities' ? ITEMS.cities : ITEMS.sea).find(x => x.name === name);
+  return found ? found.photo : null;
+}
+// Same big-card style for cities and sea sources, examples from game data.
+function modeSourceCards() {
+  if (category === 'cities') return [
+    { id: 'saudi',  label: 'معالم السعودية', strip: '#b45309', photo: itemPhoto('cities', 'برج المملكة'), stars: 'برج المملكة، ساعة مكة، العلا والحجر' },
+    { id: 'gulf',   label: 'معالم الخليج',   strip: '#a16207', photo: itemPhoto('cities', 'برج خليفة'), stars: 'برج خليفة، متحف المستقبل، أبراج الكويت' },
+    { id: 'world',  label: 'معالم العالم',   strip: '#92400e', photo: itemPhoto('cities', 'برج إيفل'), stars: 'برج إيفل، أهرامات الجيزة، البتراء' },
+    { id: 'random', label: 'عشوائي',         strip: '#d97706', shuffle: true, stars: 'من السعودية والخليج والعالم' },
+  ];
+  return [
+    { id: 'creatures', label: 'مخلوقات البحر', strip: '#0369a1', photo: itemPhoto('sea', 'الحوت الأزرق'), stars: 'الحوت الأزرق، القرش الأبيض، الدلفين' },
+    { id: 'ships',     label: 'سفن وجزر',      strip: '#0e7490', photo: itemPhoto('sea', 'جزر المالديف'), stars: 'تيتانيك، جزر المالديف، بورا بورا' },
+    { id: 'random',    label: 'الكل',          strip: '#d97706', shuffle: true, wide: true, stars: 'مخلوقات وسفن وجزر مع بعض' },
+  ];
+}
+const CHECK_BADGE = '<span class="pick-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>';
+function sourceCard(c, small) {
+  const selected = setup.pool === c.id;
+  const visual = c.shuffle
+    ? `<span class="league-logo-box shuffle-box">${ICONS.shuffle}</span>`
+    : c.photo
+      ? `<span class="league-logo-box photo-box"><img src="${esc(c.photo)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('fallback-box');this.outerHTML=window.__anaFallbackIcon||''"></span>`
+      : `<span class="league-logo-box has-badge"><span class="pool-badge" style="background:${c.strip}">${esc(c.badge || '')}</span>${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
+  return `<button class="league-card ${small ? 'alt-card' : ''} ${c.wide ? 'wide-card' : ''} ${selected ? 'selected' : ''}" style="--strip:${c.strip}" onclick="setPool('${c.id}')" aria-pressed="${selected}">
+      ${selected ? CHECK_BADGE : ''}
+      ${visual}
+      <span class="league-name">${esc(c.label)}</span>
+      ${c.stars ? `<span class="league-stars">${esc(c.stars)}</span>` : ''}
+    </button>`;
+}
+window.__anaFallbackIcon = ICONS.city;
 function sourceGrid() {
   if (category === 'football') {
-    return `<div class="grid">${pools.map(p => `
-      <button class="pool-btn ${setup.pool === p.id ? 'selected' : ''}" onclick="setPool('${p.id}')">
-        <span class="pool-logo-box">${p.logo ? `<img src="${esc(p.logo)}" alt="" onerror="this.remove()">` : `<span class="pool-badge" style="background:${p.color}">${p.badge}</span>`}</span>
-        <span class="pool-name">${POOL_SHORT[p.id] || p.label}</span>
-      </button>`).join('')}</div>`;
+    const byId = Object.fromEntries(pools.map(p => [p.id, p]));
+    const big = LEAGUE_CARDS.map(c => sourceCard({ ...c, label: byId[c.id].label, logo: byId[c.id].logo, badge: byId[c.id].badge })).join('');
+    const alt = LEAGUE_ALT.map(c => sourceCard({ ...c, logo: byId[c.id].logo, badge: byId[c.id].badge, shuffle: c.id === 'random' }, true)).join('');
+    return `<div class="league-grid">${big}</div>
+      <h3 class="alt-title">أو اختر طور ثاني</h3>
+      <div class="league-alt-grid">${alt}</div>`;
   }
-  const icon = category === 'cities' ? ICONS.city : ICONS.wave;
-  return `<div class="grid source-grid">${ITEMS.MODE_POOLS[category].map(p => `
-    <button class="pool-btn ${setup.pool === p.id ? 'selected' : ''}" onclick="setPool('${p.id}')">
-      <span class="source-icon">${icon}</span>
-      <span class="pool-name">${esc(p.label)}</span>
-    </button>`).join('')}</div>`;
+  window.__anaFallbackIcon = category === 'cities' ? ICONS.city : ICONS.wave;
+  return `<div class="league-grid">${modeSourceCards().map(c => sourceCard(c)).join('')}</div>`;
 }
+function chosenSourceLabel() {
+  if (category === 'football') {
+    const alt = LEAGUE_ALT.find(c => c.id === setup.pool);
+    if (alt) return alt.label;
+    const p = pools.find(x => x.id === setup.pool);
+    return p ? p.label : setup.pool;
+  }
+  const c = modeSourceCards().find(x => x.id === setup.pool);
+  return c ? c.label : setup.pool;
+}
+window.setupNext = () => {
+  const el = document.getElementById('name0');
+  if (!el) return;
+  if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (el.focus) setTimeout(() => el.focus({ preventScroll: true }), 350);
+};
 
 function renderSetup() {
   const joinOnly = mode === 'online' && joinScreen;
@@ -400,13 +464,18 @@ function renderSetup() {
   applyTheme(category, setup.pool);
   const meta = modeMeta(category);
   const twoNames = mode === 'same';
-  const sourceTitle = category === 'football' ? 'الدوري' : category === 'cities' ? 'المعالم من وين؟' : 'وش تسوم عليه؟';
+  const sourceHead = category === 'football'
+    ? ['اختر الدوري', 'نجوم المزاد بيجون من الدوري اللي تختاره']
+    : category === 'cities'
+      ? ['اختر المعالم', 'معالم المزاد بتجيك من المكان اللي تختاره']
+      : ['اختر طور البحر', 'عناصر المزاد بتجيك من اللي تختاره'];
+  const nextLabel = category === 'football' ? 'التالي: فريقي' : category === 'cities' ? 'التالي: مدينتي' : 'التالي: سفينتي';
   const nameLabel = i => twoNames ? (category === 'football' ? (i === 0 ? 'الفريق الأول' : 'الفريق الثاني') : (i === 0 ? 'الأول' : 'الثاني')) : meta.teamLabel;
   app.innerHTML = `
     <h1>${mode === 'online' ? 'إنشاء غرفة' : mode === 'computer' ? 'ضد الكمبيوتر' : 'نفس الجهاز'} · ${esc(meta.label)}</h1>
     ${errorMsg ? `<p class="error">${esc(errorMsg)}</p>` : ''}
     <div class="panel">
-      <h2>1 · ${sourceTitle}</h2>
+      <div class="league-head"><h2>${sourceHead[0]}</h2><p>${sourceHead[1]}</p></div>
       ${sourceGrid()}
       ${category === 'football' ? `<h2>2 · التشكيلة (نفسها للفريقين)</h2>
       ${formationGrid()}` : ''}
@@ -422,7 +491,12 @@ function renderSetup() {
       <p></p>
       <button class="primary" onclick="startGame()">${mode === 'online' ? 'إنشاء الغرفة' : 'ابدأ المزاد'}</button>
     </div>
-    <button class="ghost" onclick="renderCategory()">رجوع</button>`;
+    <button class="ghost" onclick="renderCategory()">رجوع</button>
+    <div class="setup-bar-space"></div>
+    <div class="setup-bar">
+      <div class="setup-chosen"><small>اخترت</small><b>${esc(chosenSourceLabel())}</b></div>
+      <button class="setup-next" onclick="setupNext()">${nextLabel}</button>
+    </div>`;
 }
 
 function renderJoin() {
