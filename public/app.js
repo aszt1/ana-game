@@ -1,11 +1,19 @@
 'use strict';
+const APP_VERSION = 17; // bump with every publish; shown as النسخة 17 and
+// compared with /api/version so home-screen installs update themselves.
 const { players, categories, pools, poolPlayers } = window.ANA_PLAYERS;
 const ITEMS = window.ANA_ITEMS;
 const L = window.ANA_LOGIC;
 const app = document.getElementById('app');
 const POS_AR = { GK: 'حارس', DEF: 'مدافع', MID: 'وسط', FWD: 'مهاجم' };
 const ROUND_POS_AR = { GK: 'حارس', DEF: 'دفاع', MID: 'وسط', FWD: 'هجوم' };
-const ALL_CATS = Object.assign({}, categories, ITEMS.CITY_CATS, ITEMS.SEA_CATS);
+// Category keys collide across modes (football 'saudi' = الدوري السعودي,
+// cities 'saudi' = معالم السعودية), so resolve by the item's own kind.
+function catFor(p) {
+  if (p && p.kind === 'cities') return ITEMS.CITY_CATS[p.cat] || ITEMS.CITY_CATS.world;
+  if (p && p.kind === 'sea') return ITEMS.SEA_CATS[p.cat] || ITEMS.SEA_CATS.creatures;
+  return categories[p && p.cat] || categories.europe;
+}
 const MODES = ITEMS.MODES;
 
 let mode = null;            // computer | same | online
@@ -79,7 +87,7 @@ const ICONS = {
 
 function itemCard(p, extra) {
   if (!p) return '<div class="card" style="background:#374151"><div class="card-body">—</div></div>';
-  const cat = ALL_CATS[p.cat] || categories.europe;
+  const cat = catFor(p);
   const initials = p.en.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   const photo = p.photo
     ? `<span class="initials" aria-hidden="true">${esc(initials)}</span><img src="${esc(p.photo)}" alt="${esc(p.name)}" loading="eager" fetchpriority="high" onerror="this.remove()">`
@@ -127,7 +135,7 @@ function moneyBar(g) {
 }
 
 function miniCard(p, extraStyle) {
-  const cat = ALL_CATS[p.cat] || categories.europe;
+  const cat = catFor(p);
   const initials = p.en.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   return `<div class="slot" style="background:linear-gradient(165deg,${cat.color},${cat.color2})${extraStyle ? ';' + extraStyle : ''}">
     ${p.photo ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" onerror="this.outerHTML='<span class=slot-initials>${esc(initials)}</span>'">` : `<span class="slot-initials">${esc(initials)}</span>`}
@@ -380,15 +388,16 @@ function formationGrid() {
 }
 const POOL_SHORT = { saudi:'السعودي', asia:'آسيا', europe:'أوروبا', england:'الإنجليزي', spain:'الإسباني', italy:'الإيطالي', germany:'الألماني', france:'الفرنسي', random:'عشوائي' };
 // Big source cards in the Space style Asir approved: coloured top strip,
-// large white logo/photo box, full name, small star examples underneath.
+// large white logo/photo box and full name (no example names: Asir asked
+// for a clean card).
 // The six leagues in two columns, then Asia / all Europe / random smaller.
 const LEAGUE_CARDS = [
-  { id: 'saudi',   strip: '#16a34a', stars: 'رونالدو، بنزيما، سالم الدوسري' },
-  { id: 'england', strip: '#6d28d9', stars: 'هالاند، صلاح، بالمر' },
-  { id: 'spain',   strip: '#dc2626', stars: 'مبابي، يامال، بيلينغهام' },
-  { id: 'italy',   strip: '#0284c7', stars: 'لاوتارو، لياو، دي بروين' },
-  { id: 'germany', strip: '#b91c1c', stars: 'هاري كين، موسيالا، كيميش' },
-  { id: 'france',  strip: '#1e3a8a', stars: 'ديمبيلي، حكيمي، كفاراتسخيليا' },
+  { id: 'saudi',   strip: '#16a34a' },
+  { id: 'england', strip: '#6d28d9' },
+  { id: 'spain',   strip: '#dc2626' },
+  { id: 'italy',   strip: '#0284c7' },
+  { id: 'germany', strip: '#b91c1c' },
+  { id: 'france',  strip: '#1e3a8a' },
 ];
 const LEAGUE_ALT = [
   { id: 'asia',   label: 'آسيا',       strip: '#0d9488' },
@@ -399,18 +408,18 @@ function itemPhoto(kind, name) {
   const found = (kind === 'cities' ? ITEMS.cities : ITEMS.sea).find(x => x.name === name);
   return found ? found.photo : null;
 }
-// Same big-card style for cities and sea sources, examples from game data.
+// Same big-card style for cities and sea sources.
 function modeSourceCards() {
   if (category === 'cities') return [
-    { id: 'saudi',  label: 'معالم السعودية', strip: '#b45309', photo: itemPhoto('cities', 'برج المملكة'), stars: 'برج المملكة، ساعة مكة، العلا والحجر' },
-    { id: 'gulf',   label: 'معالم الخليج',   strip: '#a16207', photo: itemPhoto('cities', 'برج خليفة'), stars: 'برج خليفة، متحف المستقبل، أبراج الكويت' },
-    { id: 'world',  label: 'معالم العالم',   strip: '#92400e', photo: itemPhoto('cities', 'برج إيفل'), stars: 'برج إيفل، أهرامات الجيزة، البتراء' },
-    { id: 'random', label: 'عشوائي',         strip: '#d97706', shuffle: true, stars: 'من السعودية والخليج والعالم' },
+    { id: 'saudi',  label: 'معالم السعودية', strip: '#b45309', photo: itemPhoto('cities', 'برج المملكة') },
+    { id: 'gulf',   label: 'معالم الخليج',   strip: '#a16207', photo: itemPhoto('cities', 'برج خليفة') },
+    { id: 'world',  label: 'معالم العالم',   strip: '#92400e', photo: itemPhoto('cities', 'برج إيفل') },
+    { id: 'random', label: 'عشوائي',         strip: '#d97706', shuffle: true },
   ];
   return [
-    { id: 'creatures', label: 'مخلوقات البحر', strip: '#0369a1', photo: itemPhoto('sea', 'الحوت الأزرق'), stars: 'الحوت الأزرق، القرش الأبيض، الدلفين' },
-    { id: 'ships',     label: 'سفن وجزر',      strip: '#0e7490', photo: itemPhoto('sea', 'جزر المالديف'), stars: 'تيتانيك، جزر المالديف، بورا بورا' },
-    { id: 'random',    label: 'الكل',          strip: '#d97706', shuffle: true, wide: true, stars: 'مخلوقات وسفن وجزر مع بعض' },
+    { id: 'creatures', label: 'مخلوقات البحر', strip: '#0369a1', photo: itemPhoto('sea', 'الحوت الأزرق') },
+    { id: 'ships',     label: 'سفن وجزر',      strip: '#0e7490', photo: itemPhoto('sea', 'جزر المالديف') },
+    { id: 'random',    label: 'الكل',          strip: '#d97706', shuffle: true, wide: true },
   ];
 }
 const CHECK_BADGE = '<span class="pick-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>';
@@ -425,7 +434,6 @@ function sourceCard(c, small) {
       ${selected ? CHECK_BADGE : ''}
       ${visual}
       <span class="league-name">${esc(c.label)}</span>
-      ${c.stars ? `<span class="league-stars">${esc(c.stars)}</span>` : ''}
     </button>`;
 }
 window.__anaFallbackIcon = ICONS.city;
@@ -648,7 +656,7 @@ function scanFrame(video, canvas) {
 }
 // Never leave the camera running when the page is hidden or closed.
 if (typeof document.addEventListener === 'function') {
-  document.addEventListener('visibilitychange', () => {
+  if (document.addEventListener) document.addEventListener('visibilitychange', () => {
     if (document.hidden && scanOpen) { stopBarcodeScanner(); renderJoin(); }
   });
 }
@@ -907,5 +915,32 @@ function renderResult(g) {
     <button class="primary" onclick="renderHome()">العب مرة ثانية</button>`;
 }
 
+// Auto-update: check the server version on open and whenever the app
+// returns to the foreground. Reload once per new version, and never
+// interrupt a live room/auction: if a game is on screen the reload is
+// deferred until the player is back on a menu/setup screen.
+let pendingVersion = null;
+function maybeReloadForUpdate() {
+  if (!pendingVersion || pendingVersion <= APP_VERSION) return;
+  if (game || online) return; // live room/auction: wait
+  try {
+    if (sessionStorage.getItem('ana-reloaded-for') === String(pendingVersion)) return;
+    sessionStorage.setItem('ana-reloaded-for', String(pendingVersion));
+  } catch { /* private mode: still reload once via the check below */ }
+  location.reload();
+}
+async function checkForUpdate() {
+  try {
+    const res = await fetch('/api/version', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (Number(data.version) > APP_VERSION) { pendingVersion = Number(data.version); maybeReloadForUpdate(); }
+  } catch { /* offline: keep playing this version */ }
+}
+if (document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+if (window.addEventListener) window.addEventListener('focus', checkForUpdate);
+setInterval(() => { if (pendingVersion) maybeReloadForUpdate(); }, 5000);
+
 renderHome();
+checkForUpdate();
 if (joinCodePrefill) { mode = 'online'; joinScreen = true; joinForm.code = joinCodePrefill.toUpperCase(); renderJoin(); fetchJoinPreview(); }

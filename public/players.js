@@ -1,9 +1,11 @@
-// ANA player pool. Photo policy: every photo URL below was taken from that
-// player's own Wikipedia/Wikidata page (identity checked via the article
-// title + description, then visually reviewed in labelled contact sheets).
-// Players without a verified photo keep `photo: null` and render a clean
-// name card instead of risking a wrong-person image (namesakes included,
-// e.g. Mohammed Noor the Saudi footballer vs. the Indonesian politician).
+// ANA player pool. Photo policy: most photo URLs were taken from that
+// player's own Wikipedia/Wikidata page; the last 17 (no free photo exists
+// there) come from named sports sources (see per-line source) whose page
+// identifies the player. Every photo was visually reviewed in labelled
+// contact sheets; never use a doubtful image (namesakes included, e.g.
+// Mohammed Noor the Saudi footballer, Pablo Barrios not Wilmar Barrios).
+// All 316 players have a photo. Some of the last 17 are non-free press
+// photos: revisit rights if the game grows or becomes a subscription.
 (function (root, factory) {
   const data = factory();
   if (typeof module === 'object' && module.exports) module.exports = data;
@@ -642,6 +644,23 @@
     314: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Yassine_Bounou_Brazil_V_Morocco_13_June_2026-169.jpg/500px-Yassine_Bounou_Brazil_V_Morocco_13_June_2026-169.jpg', // Yassine Bounou
     315: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Brahim_Diaz_Morocco_v_Norway_7_June_2026-36_%28cropped_3-4%29.jpg/500px-Brahim_Diaz_Morocco_v_Norway_7_June_2026-36_%28cropped_3-4%29.jpg', // Brahim Díaz
     316: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Abdessamad_Ezzalzouli_Morocco_v_Norway_7_June_2026-38.jpg/500px-Abdessamad_Ezzalzouli_Morocco_v_Norway_7_June_2026-38.jpg', // Abdessamad Ezzalzouli
+    54: 'https://assets.kooora.com/images/v3/kooora_1041020_1/koo_281948.jpg', // Yousuf Al-Thunayan (kooora)
+    60: 'https://media.bolavip.com/wp-content/uploads/sites/10/2024/03/28081150/Abdullah-Al-Hamdan-1200x740.webp', // Abdullah Al-Hamdan (bolavip)
+    63: 'https://r2.thesportsdb.com/images/media/player/cutout/lfxn2a1668800879.png', // Abdulellah Al-Malki (thesportsdb)
+    69: 'https://cp.slaati.com//wp-content/uploads/2023/09/2c027adf-b623-4a15-b57f-e5596263683c.jpeg', // Faisal Al-Ghamdi (slaati)
+    70: 'https://www.ogol.com.br/img/jogadores/new/53/88/1505388_musab_al_juwayr_20260615222547.jpg', // Musab Al-Juwayr (ogol)
+    73: 'https://www.playmakerstats.com/img/planteis/new/19/99/11581999_haroune_camara_20240911115333.png', // Haroune Camara (playmakerstats)
+    75: 'https://cdn-img.staticzz.com/img/jogadores/new/92/50/789250_moteb_al_harbi_20250206172002.png', // Moteb Al-Harbi (zerozero)
+    76: 'https://img.a.transfermarkt.technology/foto/galerie/jehad-thakri-al-qadsiah-fc-1698420768-120603.jpg?lm=4711', // Jehad Thakri (transfermarkt)
+    78: 'https://www.zerozero.com.ve/img/jogadores/new/54/00/1505400_mohammed_abu_al_shamat_20260615223726.png', // Mohammed Abu Al-Shamat (zerozero)
+    80: 'https://arriyadiyah.com/media/thumb/7e/e8/800_f3fa19ac95.png', // Khalid Al-Ghannam (arriyadiyah)
+    82: 'https://media.futbolfantasy.com/thumb/400x400/v202506191725/uploads/images/jugadores/ficha-seleccion/11088.png', // Mohammed Al-Yami (futbolfantasy)
+    83: 'https://cdn-img.staticzz.com/img/planteis/new/64/74/11646474_awn_al_saluli_20241121154446.png', // Awn Al-Saluli (zerozero)
+    84: 'https://football-sa.com/wp-content/uploads/2025/02/%D9%A2%D9%A0%D9%A2%D9%A5%D9%A0%D9%A2%D9%A1%D9%A8_%D9%A1%D9%A8%D9%A2%D9%A0%D9%A2%D9%A2-scaled.jpg', // Waleed Al-Ahmad (football-sa, nameplate)
+    86: 'https://www.ceroacero.es/img/jogadores/new/47/61/1324761_abdulaziz_al_othman_20250102170124.png', // Abdulaziz Al-Othman (ceroacero)
+    179: 'https://icdn.caughtoffside.com/2025/11/Pablo-Barrios-in-action-for-Atletico-Madrid.jpg', // Pablo Barrios (caughtoffside)
+    248: 'https://www.absolutfussball.com/assets/images/44/935/44935784-brajan-gruda-1S7a.jpg', // Brajan Gruda (absolutfussball)
+    249: 'https://cdn-img.staticzz.com/img/jogadores/new/86/89/1218689_jonathan_burkardt_20241215113910.jpg', // Jonathan Burkardt (zerozero)
   };
 
   const players = raw.map((r, i) => ({
