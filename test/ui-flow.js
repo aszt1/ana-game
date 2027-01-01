@@ -51,6 +51,18 @@ for(const cat of ['football','cities','sea']){
   assert(!appEl.innerHTML.includes('squad-cards'),cat+' no cards below');
   console.log(cat,'full local match ok');
 }
+// Big Space-style source cards: leagues, cities and sea.
+ctx.renderHome(); ctx.chooseMode('same'); ctx.setCategory('football');
+assert(appEl.innerHTML.includes('اختر الدوري')&&appEl.innerHTML.includes('نجوم المزاد بيجون من الدوري اللي تختاره'),'league heading');
+assert.strictEqual((appEl.innerHTML.match(/league-card/g)||[]).length,9,'six big leagues + three alt cards');
+for(const t of ['الدوري السعودي','الدوري الإنجليزي','الدوري الإسباني','الدوري الإيطالي','الدوري الألماني','الدوري الفرنسي','رونالدو، بنزيما، سالم الدوسري','هالاند، صلاح، بالمر','مبابي، يامال، بيلينغهام','لاوتارو، لياو، دي بروين','هاري كين، موسيالا، كيميش','ديمبيلي، حكيمي، كفاراتسخيليا','أو اختر طور ثاني','آسيا','أوروبا كلها','عشوائي','اخترت','التالي: فريقي','pick-check']) assert(appEl.innerHTML.includes(t),'football card: '+t);
+ctx.setPool('england');
+assert(appEl.innerHTML.includes('league-card  selected')||appEl.innerHTML.includes('selected'),'picked league marked');
+assert(appEl.innerHTML.includes('<b>الدوري الإنجليزي</b>'),'chosen bar shows England');
+ctx.renderHome(); ctx.chooseMode('same'); ctx.setCategory('cities');
+for(const t of ['اختر المعالم','معالم السعودية','معالم الخليج','معالم العالم','برج المملكة، ساعة مكة، العلا والحجر','برج خليفة، متحف المستقبل، أبراج الكويت','برج إيفل، أهرامات الجيزة، البتراء','اخترت','التالي: مدينتي']) assert(appEl.innerHTML.includes(t),'cities card: '+t);
+ctx.renderHome(); ctx.chooseMode('same'); ctx.setCategory('sea');
+for(const t of ['اختر طور البحر','مخلوقات البحر','سفن وجزر','الكل','الحوت الأزرق، القرش الأبيض، الدلفين','تيتانيك، جزر المالديف، بورا بورا','اخترت','التالي: سفينتي']) assert(appEl.innerHTML.includes(t),'sea card: '+t);
 ctx.renderFriend();
 assert(appEl.innerHTML.includes('إنشاء غرفة')&&appEl.innerHTML.includes('الدخول بكود أو باركود'));
 ctx.chooseJoin();
