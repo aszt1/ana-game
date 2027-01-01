@@ -333,3 +333,12 @@ body[data-mode="sea"]{--bg:#e8f4fc;--accent:#0284c7;--accent-dark:#0369a1;--acce
 .scene .slot-cat{font-size:9px;font-weight:700;background:rgba(0,0,0,.42);border-radius:999px;padding:1px 7px;line-height:1.7;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative;z-index:1}
 .city-scene .slot::after{inset:104px 5px 30px}
 .sea-scene .slot{min-height:172px}
+
+/* ---------- In-page barcode scanner ---------- */
+.scan-btn{margin-top:14px}
+.scanner{margin-top:16px}
+.scanner-view{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3;box-shadow:var(--shadow)}
+.scanner-view video{width:100%;height:100%;object-fit:cover;display:block}
+.scanner-frame{position:absolute;inset:14% 16%;border:3px solid rgba(255,255,255,.92);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.28);pointer-events:none}
+.scanner-msg{text-align:center;color:var(--muted);font-weight:600;margin:12px 4px 2px;line-height:1.8}
+.scanner-cancel{display:block;margin:8px auto 0}

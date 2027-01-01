@@ -33,6 +33,9 @@ let joinScreen = false;
 let joinForm = { code: '', name: '' };
 let joinPreview = null;     // { category, pool, budget, formation } from server preview
 let errorMsg = '';
+let scanOpen = false;       // in-page barcode scanner visible
+let scanMsg = '';           // scanner status line
+let scanner = null;         // { stream, timer, starting, lastBad, lastBadAt }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const modeMeta = c => MODES[c] || MODES.football;
@@ -252,6 +255,7 @@ function applyTheme(cat, poolId) {
 
 // ---------- Home ----------
 function renderHome() {
+  stopBarcodeScanner();
   applyTheme(null, null);
   stopPoll();
   game = null; online = null; errorMsg = ''; joinScreen = false; joinPreview = null;
@@ -291,7 +295,7 @@ function renderHome() {
   </div>`;
 }
 window.lockedMode = () => alert('قريبًا… طور الأونلاين ضد لاعبين من كل مكان');
-window.chooseMode = m => { mode = m; joinScreen = false; renderCategory(); };
+window.chooseMode = m => { stopBarcodeScanner(); mode = m; joinScreen = false; renderCategory(); };
 window.chooseJoin = () => {
   mode = 'online'; joinScreen = true; joinPreview = null;
   joinForm.code = joinCodePrefill.toUpperCase();
@@ -299,6 +303,7 @@ window.chooseJoin = () => {
   if (joinForm.code.length === 8) fetchJoinPreview();
 };
 window.renderFriend = () => {
+  stopBarcodeScanner();
   mode = 'online'; joinScreen = false; errorMsg = '';
   app.innerHTML = `
   <div class="home">
@@ -319,6 +324,7 @@ window.renderFriend = () => {
 
 // ---------- Category ----------
 function renderCategory() {
+  stopBarcodeScanner();
   applyTheme(null, null);
   errorMsg = '';
   const cards = [
@@ -436,15 +442,29 @@ function renderJoin() {
         ${cat === 'football' ? formationBanner(joinPreview.formation || '1-2-1') : ''}
         <p></p><button class="primary" onclick="joinRoom()">دخول اللعبة</button>`
       : `<p></p><button class="primary" onclick="fetchJoinPreview()">التالي</button>`}
+      ${scanOpen ? `
+      <div class="scanner">
+        <div class="scanner-view">
+          <video id="scanVideo" autoplay muted playsinline></video>
+          <div class="scanner-frame" aria-hidden="true"></div>
+        </div>
+        <p class="scanner-msg" id="scanMsg">${esc(scanMsg)}</p>
+        <button class="ghost scanner-cancel" onclick="cancelBarcodeScanner()">إلغاء المسح</button>
+      </div>`
+      : `<button class="menu-card scan-btn" onclick="startBarcodeScanner()">
+        <span class="btn-icon">${ICONS.barcode}</span>
+        <span class="btn-text">امسح الباركود<small>افتح الكاميرا هنا ووجّهها لباركود صاحبك</small></span>
+      </button>`}
       <p class="muted">أو امسح باركود صاحبك بكاميرا جوالك وبيفتح رابط الغرفة هنا على طول.</p>
     </div>
-    <button class="ghost" onclick="renderHome()">رجوع</button>`;
+    <button class="ghost" onclick="leaveJoin()">رجوع</button>`;
 }
 window.joinCodeChanged = v => {
   joinForm.code = v.toUpperCase();
-  if (joinPreview && joinForm.code.length !== 8) { joinPreview = null; renderJoin(); }
+  if (joinPreview && joinForm.code.length !== 8) { stopBarcodeScanner(); joinPreview = null; renderJoin(); }
 };
 window.fetchJoinPreview = async () => {
+  stopBarcodeScanner();
   errorMsg = '';
   const el = document.getElementById('joinCode');
   const code = ((el && el.value) || joinForm.code || '').trim().toUpperCase();
@@ -457,6 +477,110 @@ window.fetchJoinPreview = async () => {
   } catch (e) { errorMsg = e.message; joinPreview = null; }
   renderJoin();
 };
+
+// ---------- In-page barcode scanner (jsQR + rear camera) ----------
+function stopBarcodeScanner() {
+  if (!scanner) { scanOpen = false; return; }
+  if (scanner.timer) clearTimeout(scanner.timer);
+  if (scanner.stream) scanner.stream.getTracks().forEach(t => { try { t.stop(); } catch { /* already stopped */ } });
+  scanner = null;
+  scanOpen = false;
+}
+window.leaveJoin = () => { stopBarcodeScanner(); renderHome(); };
+window.cancelBarcodeScanner = () => { stopBarcodeScanner(); errorMsg = ''; renderJoin(); };
+function setScanMsg(msg) {
+  scanMsg = msg;
+  const el = document.getElementById('scanMsg');
+  if (el) el.textContent = msg;
+}
+window.startBarcodeScanner = async () => {
+  if (scanner && scanner.starting) return;
+  saveSetupInputs();
+  errorMsg = '';
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    errorMsg = 'الكاميرا ما تشتغل هنا. اكتب الكود يدويًا، أو امسح الباركود بكاميرا جوالك.';
+    return renderJoin();
+  }
+  if (typeof window.jsQR !== 'function') {
+    errorMsg = 'ما تحمّل قارئ الباركود. اكتب الكود يدويًا، أو امسح الباركود بكاميرا جوالك.';
+    return renderJoin();
+  }
+  scanner = { stream: null, timer: null, starting: true, lastBad: '', lastBadAt: 0 };
+  scanOpen = true;
+  scanMsg = 'وجّه الكاميرا لباركود صاحبك…';
+  renderJoin();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false,
+    });
+  } catch (e) {
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    stopBarcodeScanner();
+    errorMsg = denied
+      ? 'ما سمحت للكاميرا. اسمح لها من إعدادات المتصفح وحاول مرة ثانية، أو اكتب الكود يدويًا، أو امسح الباركود بكاميرا جوالك.'
+      : 'ما لقينا كاميرا تشتغل هنا. اكتب الكود يدويًا، أو امسح الباركود بكاميرا جوالك.';
+    return renderJoin();
+  }
+  if (!scanner || !scanOpen) { // cancelled while permission was pending
+    stream.getTracks().forEach(t => { try { t.stop(); } catch { /* already stopped */ } });
+    return;
+  }
+  scanner.stream = stream;
+  scanner.starting = false;
+  const video = document.getElementById('scanVideo');
+  if (!video) return stopBarcodeScanner();
+  video.muted = true;
+  video.setAttribute('playsinline', '');
+  video.srcObject = stream;
+  try { await video.play(); } catch { /* iOS may need a beat; frames still arrive */ }
+  scanFrame(video, document.createElement('canvas'));
+};
+function scanFrame(video, canvas) {
+  if (!scanner || !scanOpen) return;
+  if (video.readyState >= 2 && video.videoWidth > 0) {
+    const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    const ctx2d = canvas.getContext('2d', { willReadFrequently: true });
+    ctx2d.drawImage(video, 0, 0, canvas.width, canvas.height);
+    let decoded = null;
+    try {
+      const img = ctx2d.getImageData(0, 0, canvas.width, canvas.height);
+      decoded = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+    } catch { decoded = null; }
+    if (decoded && decoded.data) {
+      const code = L.parseRoomCode(decoded.data);
+      if (code) {
+        stopBarcodeScanner();
+        joinForm.code = code;
+        joinCodePrefill = code;
+        joinPreview = null;
+        errorMsg = '';
+        renderJoin();
+        fetchJoinPreview(); // same path as typing the code and pressing التالي
+        return;
+      }
+      const now = Date.now();
+      if (decoded.data !== scanner.lastBad || now - scanner.lastBadAt > 2500) {
+        scanner.lastBad = decoded.data;
+        scanner.lastBadAt = now;
+        setScanMsg('هذا مو باركود غرفة ANA. وجّه الكاميرا لباركود صاحبك، أو ألغِ واكتب الكود يدويًا.');
+      }
+    }
+  }
+  if (scanner && scanOpen) scanner.timer = setTimeout(() => scanFrame(video, canvas), 120);
+}
+// Never leave the camera running when the page is hidden or closed.
+if (typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && scanOpen) { stopBarcodeScanner(); renderJoin(); }
+  });
+}
+if (typeof window.addEventListener === 'function') {
+  window.addEventListener('pagehide', stopBarcodeScanner);
+}
 
 window.setPool = id => { saveSetupInputs(); setup.pool = id; renderSetup(); };
 window.setFormation = f => { saveSetupInputs(); if (L.FORMATIONS.includes(f)) setup.formation = f; renderSetup(); };
@@ -535,6 +659,7 @@ async function api(path, opts) {
   return data;
 }
 window.startGame = async () => {
+  stopBarcodeScanner();
   saveSetupInputs(); errorMsg = '';
   if (mode !== 'online') return startLocal();
   try {
@@ -546,6 +671,7 @@ window.startGame = async () => {
   } catch (e) { errorMsg = e.message; renderSetup(); }
 };
 window.joinRoom = async () => {
+  stopBarcodeScanner();
   errorMsg = '';
   const code = joinForm.code.trim().toUpperCase();
   const nameEl = document.getElementById('joinName');

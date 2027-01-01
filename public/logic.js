@@ -34,6 +34,22 @@
     return FORMATIONS[Math.floor((rnd || Math.random)() * FORMATIONS.length)];
   }
 
+  // Extract an ANA room code from scanned QR text: either the bare
+  // 8-character code, or an invite link carrying ?room=CODE (the form the
+  // waiting-room barcode encodes). Anything else returns null.
+  function parseRoomCode(text) {
+    const raw = String(text == null ? '' : text).trim();
+    if (!raw) return null;
+    const bare = raw.replace(/[\s-]/g, '').toUpperCase();
+    if (/^[A-Z0-9]{8}$/.test(bare)) return bare;
+    try {
+      const fromUrl = new URL(raw).searchParams.get('room');
+      if (fromUrl && /^[A-Za-z0-9]{8}$/.test(fromUrl.trim())) return fromUrl.trim().toUpperCase();
+    } catch { /* not a full URL: fall through to the pattern below */ }
+    const m = raw.match(/[?&#]room=([A-Za-z0-9]{8})(?![A-Za-z0-9])/i);
+    return m ? m[1].toUpperCase() : null;
+  }
+
   function strength(squad) {
     if (!squad.length) return 0;
     return Math.round((squad.reduce((s, p) => s + p.rating, 0) / squad.length) * 10) / 10;
@@ -109,5 +125,5 @@
     return { action: 'bid', amount: currentBid + jump };
   }
 
-  return { FORMATIONS, formationPositions, roundPosition, randomFormation, strength, matchResult, shuffle, pickStar, pickRandomFree, pickStarForPosition, pickRandomFreeForPosition, aiDecision };
+  return { FORMATIONS, formationPositions, roundPosition, randomFormation, parseRoomCode, strength, matchResult, shuffle, pickStar, pickRandomFree, pickStarForPosition, pickRandomFreeForPosition, aiDecision };
 });
