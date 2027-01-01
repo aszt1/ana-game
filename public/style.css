@@ -398,3 +398,316 @@ body[data-mode="sea"]{--bg:#e8f4fc;--accent:#0284c7;--accent-dark:#0369a1;--acce
 @media (prefers-color-scheme:dark){.league-logo-box.fallback-box{color:var(--accent)}}
 
 .app-version{text-align:center;color:var(--muted);font-size:12.5px;padding:14px 0 calc(16px + env(safe-area-inset-bottom));direction:rtl}
+
+/* ---------- Platform home: two big game cards ---------- */
+.back-platform{display:block;margin:0 0 6px;padding:8px 14px}
+.platform .home-sub{margin-bottom:18px}
+.game-card{display:flex;gap:16px;width:100%;text-align:right;border-radius:26px;padding:22px 20px;margin-top:16px;color:#fff;border:none;font-size:27px;align-items:center}
+.game-card .btn-text small{font-size:15px;opacity:.92}
+.game-auction{background:linear-gradient(140deg,#16a34a,#065f2e)}
+.game-squares{background:linear-gradient(140deg,#002e9e,#011f75 58%,#01124a)}
+.game-art{flex:none;display:flex;align-items:center;justify-content:center}
+.game-art .btn-icon{background:rgba(255,255,255,.24);width:76px;height:76px;border-radius:22px}
+.game-art .btn-icon svg{width:42px;height:42px}
+.game-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.game-meta span{background:rgba(255,255,255,.2);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700}
+.play-btn{display:inline-block;margin-top:14px;background:#fff;color:#14261b;font-size:17px;font-weight:700;border-radius:999px;padding:9px 26px}
+.mini-board{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;width:76px;height:76px;background:rgba(0,0,0,.28);border-radius:14px;padding:7px}
+.mini-board span{background:rgba(255,255,255,.35);border-radius:3px}
+.mini-board .mini-blue{background:#3b82f6}
+.mini-board .mini-red{background:#ef4444}
+.sq-logo{display:flex;justify-content:center;margin-top:8px}
+.mini-board.big{width:118px;height:118px;border-radius:20px;padding:10px;gap:4px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.mini-board.big span{background:var(--accent-soft)}
+
+/* ---------- تحدي المربعات ---------- */
+/* Question-type cards: same family as the auction league cards
+   (colour strip, logo box, name, gold check), moderate size, 4 across. */
+.sq-cat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sq-cat-card{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-height:106px;padding:16px 4px 10px;border-radius:17px;background:linear-gradient(180deg,var(--surface2),var(--surface));box-shadow:none;text-align:center}
+.sq-cat-card::before{content:"";position:absolute;top:0;left:0;right:0;height:7px;background:var(--strip,var(--accent))}
+.sq-cat-card.selected{outline:3px solid var(--gold);border-color:var(--gold);background:linear-gradient(180deg,var(--gold-soft),var(--surface))}
+.sq-cat-card .pick-check{width:23px;height:23px;top:11px;inset-inline-end:7px}
+.sq-cat-card .pick-check svg{width:13px;height:13px}
+.sq-cat-logo{display:flex;align-items:center;justify-content:center;width:min(54px,88%);height:48px;border-radius:15px;color:#fff;flex:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.sq-cat-logo svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sq-cat-name{font-size:14.5px;font-weight:700;line-height:1.35}
+.sq-dot{display:inline-block;width:13px;height:13px;border-radius:50%;margin-inline-end:7px;vertical-align:-1px}
+.sq-dot.blue{background:#2563eb}
+.sq-dot.red{background:#dc2626}
+.sq-scorebar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.sq-team{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow)}
+.sq-team.blue{border-top:6px solid #2563eb}
+.sq-team.red{border-top:6px solid #dc2626}
+.sq-team.turn{outline:3px solid var(--gold);border-color:var(--gold)}
+.sq-team-head{display:flex;align-items:center;gap:6px;font-weight:700}
+.sq-team-head .tname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sq-team-head .turn-badge{margin-inline-start:auto;background:var(--gold);color:#3a2a00}
+.sq-team-stats{display:flex;gap:12px;color:var(--muted);font-size:13.5px;margin-top:7px;flex-wrap:wrap}
+.sq-team-stats b{color:var(--text);font-size:16px}
+.sq-cards{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.sq-card-chip{background:var(--gold-soft);color:var(--text);border:1px solid var(--gold);border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700}
+.sq-card-chip.used{opacity:.38;text-decoration:line-through}
+.sq-board{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:12px;box-shadow:var(--shadow);margin:12px 0}
+.sq-cell{position:relative;aspect-ratio:1;border-radius:14px;background:var(--surface2);border:1px solid var(--line);box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:4px;color:var(--text)}
+.sq-cell:disabled{opacity:1;cursor:default}
+.sq-num{font-size:19px;font-weight:700;direction:ltr}
+.sq-cell-cat{color:#fff;font-size:10px;font-weight:700;border-radius:999px;padding:1px 7px;line-height:1.7;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sq-cell.avail{border:2px dashed var(--gold);cursor:pointer;animation:sqPulse 1.4s ease-in-out infinite}
+.sq-cell.own-blue{background:linear-gradient(150deg,#3b82f6,#1d4ed8);color:#fff;border-color:#1d4ed8}
+.sq-cell.own-red{background:linear-gradient(150deg,#ef4444,#b91c1c);color:#fff;border-color:#b91c1c}
+.sq-cell.current{outline:3px solid var(--gold)}
+.sq-cell.steal-target{outline:3px dashed var(--gold);cursor:pointer}
+.sq-cell.win{outline:4px solid var(--gold);box-shadow:0 0 0 4px var(--gold-soft)}
+@keyframes sqPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.sq-question{text-align:center}
+.sq-q-cat{display:inline-block;color:#fff;font-weight:700;border-radius:999px;padding:3px 16px;font-size:14px;margin-inline-end:8px}
+.sq-q-text{font-size:25px;font-weight:700;line-height:1.7;margin:14px 0}
+.sq-timer{height:10px;border-radius:999px;background:var(--accent-soft);overflow:hidden;margin:8px 0}
+.sq-timer-bar{height:100%;background:var(--accent);border-radius:999px;transition:width .2s linear}
+.sq-timer-bar.low{background:var(--danger)}
+.sq-timer-num{color:var(--muted);font-weight:600;margin:4px 0 12px}
+.sq-answer-row{display:flex;gap:9px}
+.sq-answer-row input{flex:1}
+.sq-send{width:auto!important;flex:none;padding:13px 26px!important}
+.sq-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.sq-choices button{font-size:18px;padding:16px 8px;border-radius:16px}
+.sq-correct-answer{font-size:20px;background:var(--gold-soft);border:1px solid var(--gold);border-radius:14px;padding:10px;margin:10px 0}
+.sq-verdict{border:1px solid var(--line);border-radius:16px;padding:14px 8px;background:var(--surface2)}
+.sq-verdict.blue{border-top:6px solid #2563eb}
+.sq-verdict.red{border-top:6px solid #dc2626}
+.sq-verdict.ok{outline:3px solid var(--accent)}
+.sq-verdict .tname{font-weight:700}
+.sq-given{font-size:19px;font-weight:700;margin:8px 0;min-height:28px;overflow-wrap:anywhere}
+.sq-verdict-btns{display:flex;gap:8px;justify-content:center}
+.sq-verdict-btns button{flex:1;box-shadow:none;padding:10px 4px}
+.sq-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}
+.sq-action{display:flex;flex-direction:column;align-items:center;gap:2px;padding:13px 4px;border-radius:16px;font-size:15.5px;background:var(--gold-soft);border-color:var(--gold)}
+.sq-action small{color:var(--muted);font-size:12px;font-weight:600}
+.sq-action:disabled{opacity:.4}
+.sq-winner{font-size:32px;font-weight:700;margin:8px 0}
+@media(max-width:420px){
+  .game-card{padding:19px 16px;font-size:24px;gap:13px}
+  .game-art .btn-icon{width:64px;height:64px}
+  .mini-board{width:64px;height:64px}
+  .sq-num{font-size:16px}
+  .sq-cell-cat{font-size:8.5px;padding:1px 5px}
+  .sq-q-text{font-size:22px}
+  .sq-team{padding:10px}
+  .sq-team-stats{gap:8px;font-size:12.5px}
+}
+/* Grid children must be allowed to shrink on narrow phones */
+.sq-scorebar>*{min-width:0}
+.sq-board>*{min-width:0}
+.sq-cell{min-width:0;overflow:hidden}
+.sq-team-stats span{white-space:nowrap}
+.sq-team-head{font-size:15px}
+.sq-team-head .tname{flex:1;min-width:0}
+.sq-team-head .turn-badge{flex:none}
+.sq-team-head{flex-wrap:wrap}
+.sq-team-head .tname{flex:0 1 auto;max-width:100%}
+
+/* ---------- Platform home v2: Lamma-style big game cards ---------- */
+body[data-platform]{--bg:#050f2b;--surface:#0d1d42;--surface2:#12255a;--text:#ffffff;--muted:#a9bce0;--line:#24386b;--moneybar-bg:rgba(5,15,43,.94);--input-bg:#0d1d42}
+body[data-platform] main{max-width:560px;padding-top:14px}
+.platform{max-width:520px;margin:0 auto}
+.platform-bar{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 16px}
+.platform-brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:800;color:#fff}
+.brand-logo{display:inline-flex;color:#fff}
+.brand-logo svg{width:104px;height:auto;display:block;direction:ltr}
+.platform-count{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:4px 14px;font-size:13.5px;font-weight:700;color:#dbe7ff}
+.big-game{position:relative;border-radius:22px;padding:34px 18px 40px;margin:0 0 42px;color:#fff;overflow:visible;box-shadow:0 18px 38px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.28)}
+.big-game.game-auction{background:radial-gradient(circle at 82% 8%,rgba(74,222,128,.18),transparent 42%),linear-gradient(155deg,#052b0c,#021705 55%,#010f03)}
+.big-game.game-squares{background:radial-gradient(circle at 14% 6%,rgba(64,125,255,.38),transparent 46%),linear-gradient(155deg,#002e9e,#011f75 55%,#01124a)}
+.big-game-pattern{position:absolute;inset:0;overflow:hidden;border-radius:20px;pointer-events:none}
+.pat-star{position:absolute;color:rgba(255,255,255,.11);font-size:30px;line-height:1}
+.pat-num{position:absolute;color:rgba(255,255,255,.10);font-size:36px;font-weight:800;line-height:1;direction:ltr}
+.game-logo{position:relative;z-index:1;text-align:center;margin:2px 0 22px;line-height:0}
+.game-logo svg{width:min(336px,84vw);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 12px 20px rgba(0,0,0,.35))}
+.game-entry-logo{text-align:center;line-height:0;margin-top:4px}
+.game-entry-logo svg{width:min(338px,86vw);height:auto;display:block;margin:0 auto}
+.entry-squares{background:radial-gradient(circle at 50% 0,rgba(64,125,255,.34),transparent 58%),linear-gradient(155deg,#002e9e,#011f75 58%,#01124a);border-radius:24px;padding:12px 10px 8px;margin-bottom:14px;box-shadow:var(--shadow)}
+.entry-auction{background:radial-gradient(circle at 82% 8%,rgba(255,255,255,.3),transparent 42%),linear-gradient(155deg,#22c55e,#15803d 55%,#065f2e);border-radius:24px;padding:14px 10px 6px;margin-bottom:14px;box-shadow:var(--shadow)}
+.game-entry-logo.small svg{width:min(232px,68vw)}
+.info-logo{text-align:center;line-height:0;margin:0 0 6px}
+.info-logo svg{width:min(252px,72vw);height:auto;display:block;margin:0 auto}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.big-game-actions{position:relative;display:flex;gap:12px;align-items:stretch}
+.start-play{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(8,20,55,.72);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:16px;font-size:23px;font-weight:800;padding:16px 10px;box-shadow:none}
+.start-play:hover{background:rgba(8,20,55,.88);border-color:#fff}
+.start-play svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.info-btn{flex:none;width:66px;display:flex;align-items:center;justify-content:center;background:rgba(8,20,55,.72);color:#fff;border:2px solid rgba(255,255,255,.35);border-radius:16px;box-shadow:none;padding:0}
+.info-btn:hover{background:rgba(8,20,55,.88);border-color:#fff}
+.info-btn svg{width:32px;height:32px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.big-game-tags{position:absolute;bottom:-17px;left:0;right:0;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 10px}
+.big-game-tags span{display:inline-flex;align-items:center;gap:6px;background:#0a1a3f;color:#dbe7ff;border:1.5px solid rgba(255,255,255,.3);border-radius:999px;padding:6px 15px;font-size:14px;font-weight:700;box-shadow:0 8px 18px rgba(0,0,0,.4)}
+.big-game-tags svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.new-badge{position:absolute;top:-16px;inset-inline-end:-6px;z-index:2;background:#ffd21f;color:#111827;font-weight:800;font-size:17px;border:3px solid #111827;border-radius:999px;padding:5px 22px;transform:rotate(-9deg);box-shadow:0 8px 18px rgba(0,0,0,.4)}
+.info-overlay{position:fixed;inset:0;z-index:50;background:rgba(2,6,20,.72);display:flex;align-items:flex-end;justify-content:center;padding:14px}
+.info-sheet{position:relative;width:min(520px,100%);max-height:86vh;overflow:auto;background:#0d1d42;color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:24px;padding:24px 22px 20px;box-shadow:0 24px 50px rgba(0,0,0,.55)}
+.info-sheet h2{margin:0 0 12px;font-size:27px;text-align:center}
+.info-sheet p{font-size:16.5px;line-height:1.95;margin:10px 0;color:#e6eeff}
+.info-close{position:absolute;top:14px;inset-inline-end:14px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:none;font-size:17px;padding:0}
+@media(max-width:420px){
+  .brand-logo svg{width:92px}
+  .big-game{padding:24px 14px 38px}
+  .start-play{font-size:21px}
+  .info-btn{width:60px}
+}
+
+/* ---------- Squares v2: colours, number-only board, action cards ---------- */
+/* Small colour dots only — choosing a colour, nothing more. */
+.sq-color-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px 2px;margin:8px 0 2px}
+.sq-color{position:relative;background:none;border:none;box-shadow:none;padding:4px 0 2px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;border-radius:12px}
+.sq-color-dot{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:2px solid rgba(0,0,0,.22);font-size:16px;font-weight:800;line-height:1;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.sq-color-name{font-size:11.5px;font-weight:700;line-height:1.25;color:var(--muted)}
+.sq-color-taken{font-size:10px;font-weight:700;line-height:1.2;color:var(--muted)}
+.sq-color.selected .sq-color-dot{outline:3px solid var(--gold);outline-offset:2px;transform:scale(1.08)}
+.sq-color.selected .sq-color-name{color:var(--text)}
+.sq-color.taken{opacity:.38;filter:grayscale(.6);cursor:not-allowed}
+.sq-color:disabled{opacity:.38}
+/* Board screen tidy-up: team name + colour + points on top, aligned
+   board, action cards in one even row underneath. */
+.sq-scorebar{gap:10px;margin:12px 0 10px;align-items:stretch}
+.sq-team{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-radius:16px;min-height:64px}
+.sq-team-head{flex:1;min-width:0;font-size:16px;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.sq-team-name{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.sq-team-head .turn-badge{margin:0}
+.sq-team-points{display:flex;flex-direction:column;align-items:center;gap:0;margin:0;color:var(--muted);font-weight:700;flex:none}
+.sq-team-points b{font-size:28px;line-height:1.1;color:var(--text)}
+.sq-team-points span{font-size:11.5px;line-height:1.3}
+.sq-board{gap:8px;padding:14px;border-radius:22px;margin:0 0 4px}
+.sq-cell{border-radius:16px}
+.sq-cell .sq-num{font-size:22px}
+.sq-cell.locked{opacity:.38}
+.sq-cell.owned{box-shadow:inset 0 -4px 0 rgba(0,0,0,.22)}
+.sq-actions-wrap{margin:12px 0 4px}
+.sq-actions-title{text-align:center;font-weight:800;font-size:15.5px;margin:0 0 9px;color:var(--muted)}
+.sq-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0;align-items:stretch}
+.sq-action-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:16px 6px 10px;border-radius:16px;background:linear-gradient(165deg,var(--surface),var(--surface2));border:2px solid var(--team);box-shadow:0 8px 18px rgba(0,0,0,.14);color:var(--text);min-height:172px;height:100%}
+.sq-action-card::before{content:"";position:absolute;top:0;left:0;right:0;height:8px;border-radius:14px 14px 0 0;background:linear-gradient(90deg,var(--team),var(--team2))}
+.sq-action-icon{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;background:var(--team);color:#fff;margin-top:2px}
+.sq-action-icon svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sq-action-name{font-size:17.5px;font-weight:800;line-height:1.35}
+.sq-action-cost{background:var(--gold-soft);border:1px solid var(--gold);border-radius:999px;padding:1px 11px;font-size:12.5px;font-weight:800}
+.sq-action-desc{color:var(--muted);font-size:11.5px;font-weight:600;line-height:1.55;text-align:center;min-height:36px;display:flex;align-items:flex-start;justify-content:center}
+.sq-action-state{margin-top:auto;padding-top:7px;border-top:1px solid var(--line);width:100%;font-size:12px;font-weight:800;color:var(--muted);text-align:center;line-height:1.5}
+.sq-action-card.armed{outline:3.5px solid var(--gold);background:var(--gold-soft);transform:translateY(-3px)}
+.sq-action-card.armed .sq-action-state{color:var(--text)}
+.sq-action-card.used{opacity:.42;filter:grayscale(.7)}
+.sq-action-card:disabled{cursor:not-allowed}
+.sq-action-card:not(:disabled):hover{border-color:var(--gold)}
+@media(max-width:420px){
+  .sq-color-dot{width:32px;height:32px}
+  .sq-cat-grid{gap:7px}
+  .sq-cat-card{min-height:100px;padding-top:15px}
+  .sq-cat-logo{height:44px}
+  .sq-cat-name{font-size:13.5px}
+  .sq-board{gap:7px;padding:11px}
+  .sq-cell .sq-num{font-size:20px}
+  .sq-actions{gap:8px}
+  .sq-action-card{min-height:144px;padding:16px 4px 10px}
+  .sq-action-name{font-size:15.5px}
+  .sq-action-desc{font-size:10.5px}
+}
+
+/* ---------- Squares entry screen (party-game style) ---------- */
+.sq-entry{position:relative;max-width:520px;margin:0 auto;border-radius:28px;overflow:hidden;padding:74px 22px 30px;color:#fff;text-align:center;background:radial-gradient(circle at 14% 6%,rgba(64,125,255,.38),transparent 46%),linear-gradient(160deg,#002e9e,#011f75 55%,#01124a);box-shadow:0 18px 38px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.28)}
+.sq-entry .big-game-pattern{border-radius:28px}
+.entry-home-btn{position:absolute;top:16px;inset-inline-start:16px;z-index:2;width:58px;height:58px;border-radius:18px;background:#ffd21f;color:#14265c;border:3px solid #0a1a3f;box-shadow:0 5px 0 #0a1a3f;display:flex;align-items:center;justify-content:center;padding:0}
+.entry-home-btn svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.sq-entry-logo{position:relative;z-index:1;line-height:0;margin-bottom:30px}
+.sq-entry-logo svg{width:min(380px,88vw);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 14px 22px rgba(0,0,0,.4))}
+.entry-actions{position:relative;z-index:1;display:flex;flex-direction:column;gap:16px}
+.entry-btn{width:100%;border-radius:999px;padding:19px 16px;font-size:26px;font-weight:800;background:#ffd21f;color:#14265c;border:3px solid #0a1a3f;box-shadow:0 7px 0 #0a1a3f}
+.entry-btn:active{transform:translateY(4px);box-shadow:0 3px 0 #0a1a3f}
+.entry-btn.entry-start{background:#e63946;color:#fff}
+.entry-ana{position:relative;z-index:1;margin:28px 0 0;font-size:17px;color:rgba(255,255,255,.92)}
+.entry-ana b{letter-spacing:2px}
+
+/* ---------- Squares board v4: chunky numbers, real action cards ---------- */
+.sq-board{gap:9px;padding:16px;border-radius:26px;background:radial-gradient(circle at 14% 0,rgba(64,125,255,.34),transparent 52%),linear-gradient(160deg,#002e9e,#011f75 62%,#01124a);border:3px solid rgba(255,255,255,.35);box-shadow:0 16px 34px rgba(0,0,0,.3)}
+.sq-cell{border-radius:18px;background:linear-gradient(165deg,#ffffff,#dbe7ff);border:3px solid #0a1a3f;box-shadow:0 5px 0 #0a1a3f,inset 0 -6px 0 rgba(20,38,92,.14)}
+.sq-cell .sq-num{font-size:30px;font-weight:800;color:#14265c;text-shadow:0 2px 0 rgba(255,210,31,.75);line-height:1}
+.sq-cell.locked{opacity:.42;filter:saturate(.4)}
+.sq-cell.avail{background:linear-gradient(165deg,#ffe45c,#ffb300);border-color:#0a1a3f;cursor:pointer}
+.sq-cell.avail .sq-num{color:#14265c;text-shadow:0 2px 0 rgba(255,255,255,.8)}
+.sq-cell.owned{box-shadow:0 5px 0 rgba(0,0,0,.45),inset 0 -7px 0 rgba(0,0,0,.25)}
+.sq-cell.owned .sq-num{color:inherit;text-shadow:0 2px 3px rgba(0,0,0,.45)}
+.sq-cell.current{outline:4px solid #ffd21f;outline-offset:2px}
+.sq-cell.win{outline:4px solid #ffd21f;box-shadow:0 0 0 5px rgba(255,210,31,.45)}
+.sq-action-card{border-radius:20px;border:3px solid #0a1a3f;box-shadow:0 7px 0 #0a1a3f;min-height:196px;padding-top:20px;background:linear-gradient(170deg,#ffffff,#eef3ff)}
+.sq-action-card::before{height:12px;border-radius:16px 16px 0 0}
+.sq-action-icon{width:58px;height:58px;border:3px solid #0a1a3f;box-shadow:0 4px 0 rgba(0,0,0,.3)}
+.sq-action-icon svg{width:34px;height:34px;stroke-width:2}
+.sq-action-name{font-size:20px}
+.sq-action-cost{background:#ffd21f;border:2px solid #0a1a3f;color:#14265c;padding:2px 14px;font-size:13.5px}
+.sq-action-card.armed{outline:4px solid #ffd21f;background:linear-gradient(170deg,#fff7d6,#ffe9a8)}
+@media(max-width:420px){
+  .sq-board{gap:7px;padding:12px}
+  .sq-cell .sq-num{font-size:24px}
+  .sq-action-card{min-height:168px}
+  .sq-action-icon{width:48px;height:48px}
+  .sq-action-icon svg{width:28px;height:28px}
+  .entry-btn{font-size:23px;padding:16px 12px}
+  .sq-entry{padding:66px 16px 26px}
+}
+
+/* ---------- Question timer: big ring + bar ---------- */
+.sq-timer-wrap{display:flex;align-items:center;gap:16px;margin:14px 0 6px;text-align:right}
+.sq-timer-ring{flex:none;width:92px;height:92px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;background:conic-gradient(#16a34a 100%,rgba(0,0,0,.08) 0)}
+.sq-timer-ring::before{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--surface);box-shadow:inset 0 2px 8px rgba(0,0,0,.12)}
+.sq-timer-ring span{position:relative;font-size:38px;font-weight:800;line-height:1;direction:ltr}
+.sq-timer-ring.low span{color:#dc2626;animation:sqPulse .7s ease-in-out infinite}
+.sq-timer-side{flex:1;min-width:0}
+.sq-timer{height:16px;border:2px solid var(--line)}
+.sq-timer-bar{background:linear-gradient(90deg,#22c55e,#16a34a)}
+.sq-timer-bar.low{background:linear-gradient(90deg,#ef4444,#dc2626)}
+.sq-timer-num{font-size:16px;margin:8px 0 0}
+
+/* Ten question types: league-style cards, 5 across then 3 on phones */
+.sq-cat-grid{grid-template-columns:repeat(5,1fr)}
+.sq-cat-card{min-height:118px}
+.sq-cat-name{font-size:14px}
+@media(max-width:560px){
+  .sq-cat-grid{grid-template-columns:repeat(3,1fr)}
+  .sq-cat-card{min-height:106px}
+}
+
+/* Squares is the blue game: its screens carry a blue atmosphere.
+   The auction keeps its green; the platform card is already blue. */
+body[data-game="squares"]{--bg:#e6edff;--surface:#ffffff;--surface2:#eef3ff;--text:#01124a;--muted:#405b96;--line:#b9cdf5;--accent:#011f75;--accent-dark:#01124a;--accent-soft:#d7e3ff;--moneybar-bg:rgba(230,237,255,.94);--input-bg:#ffffff}
+@media (prefers-color-scheme:dark){
+  body[data-game="squares"]{--bg:#01124a;--surface:#011f75;--surface2:#012a8f;--text:#ffffff;--muted:#b9cdf5;--line:#1746a8;--accent:#407dff;--accent-dark:#002e9e;--accent-soft:#012a8f;--moneybar-bg:rgba(1,18,74,.94);--input-bg:#01124a}
+}
+
+/* تحدي المربعات: Asir's supplied logo artwork, deep blue #011f75. */
+.squares-logo-img{display:block;width:100%;height:auto;border-radius:20px;object-fit:contain}
+.game-logo.logo-squares{width:min(344px,88vw);margin-inline:auto}
+.logo-squares .squares-logo-img{box-shadow:0 14px 28px rgba(0,0,0,.34)}
+.sq-entry-logo{width:min(396px,92vw);margin-inline:auto}
+.sq-entry-logo .squares-logo-img{border-radius:24px;box-shadow:0 16px 32px rgba(0,0,0,.38)}
+.info-logo .squares-logo-img{width:min(300px,78vw);margin:0 auto}
+.game-entry-logo.entry-squares .squares-logo-img{width:min(264px,74vw);margin:0 auto}
+
+/* مزاد النجوم: Asir's supplied logo artwork, deep green #021705.
+   Platform card + info sheet only; inside the game is unchanged. */
+.auction-logo-img{display:block;width:100%;height:auto;border-radius:20px;object-fit:contain}
+.game-logo.logo-auction{width:min(344px,88vw);margin-inline:auto}
+.logo-auction .auction-logo-img{box-shadow:0 14px 28px rgba(0,0,0,.34)}
+.info-logo .auction-logo-img{width:min(320px,82vw);margin:0 auto}
+
+/* Logo artwork blended into its game background (not a pasted rectangle):
+   no frame/radius/shadow, matching deep colour around it, and the outer
+   edge of the artwork fades into the card/screen gradient + pattern. */
+.big-game.game-auction{background:radial-gradient(circle at 50% 36%,rgba(20,83,45,.55),transparent 58%),linear-gradient(155deg,#031f08,#021705 55%,#010f03)}
+.big-game.game-squares{background:radial-gradient(circle at 50% 34%,rgba(64,125,255,.18),transparent 58%),linear-gradient(155deg,#011a66,#011f75 55%,#01124a)}
+.sq-entry{background:radial-gradient(circle at 50% 27%,rgba(64,125,255,.18),transparent 55%),linear-gradient(160deg,#011a66,#011f75 55%,#01124a)}
+.squares-logo-img,.auction-logo-img{border-radius:0;box-shadow:none;
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);
+  -webkit-mask-composite:source-in;
+  mask-image:linear-gradient(to right,transparent,#000 6%,#000 94%,transparent),linear-gradient(to bottom,transparent,#000 6%,#000 94%,transparent);
+  mask-composite:intersect}
+.logo-squares .squares-logo-img,.logo-auction .auction-logo-img,.sq-entry-logo .squares-logo-img{border-radius:0;box-shadow:none}
+.game-logo.logo-squares,.game-logo.logo-auction{width:min(404px,94vw)}
+.sq-entry-logo{width:min(464px,100%)}
