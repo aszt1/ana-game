@@ -8,6 +8,16 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { players, poolPlayers } = require('./public/players.js');
+const itemsData = require('./public/items.js');
+const ALL_ITEMS = players.concat(itemsData.cities, itemsData.sea);
+const MODE_POOLS = {
+  football: ['saudi','asia','europe','england','spain','italy','germany','france','random'],
+  cities: ['saudi','gulf','world','random'],
+  sea: ['creatures','ships','random'],
+};
+function roomPoolItems(room) {
+  return room.category === 'football' ? poolPlayers(room.pool) : itemsData.modeItems(room.category, room.pool);
+}
 const logic = require('./public/logic.js');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -62,14 +72,15 @@ function makeCode() {
 }
 function makeToken() { return crypto.randomBytes(24).toString('hex'); }
 function hashToken(t) { return crypto.createHash('sha256').update(String(t)).digest('hex'); }
-function playerById(id) { return players.find(p => p.id === id); }
+function playerById(id) { return ALL_ITEMS.find(p => p.id === id); }
 
 function publicPlayer(p) {
-  return p ? { id: p.id, name: p.name, en: p.en, pos: p.pos, rating: p.rating, cat: p.cat, photo: p.photo } : null;
+  return p ? { id: p.id, name: p.name, en: p.en, pos: p.pos || null, sub: p.sub || null, kind: p.kind || 'football', rating: p.rating, cat: p.cat, photo: p.photo } : null;
 }
 function roomView(room, viewerIdx) {
   return {
     code: room.code,
+    category: room.category || 'football',
     pool: room.pool,
     budget: room.budget,
     phase: room.phase, // waiting | auction | roundEnd | finished
@@ -102,7 +113,7 @@ function newTeam(setup, budget) {
   };
 }
 function startRound(room) {
-  const pool = poolPlayers(room.pool);
+  const pool = roomPoolItems(room);
   const used = new Set(room.usedIds);
   const star = logic.pickStar(pool, used);
   room.starId = star.id;
@@ -113,7 +124,7 @@ function startRound(room) {
   room.phase = 'auction';
 }
 function finishRound(room, buyerIdx, price) {
-  const pool = poolPlayers(room.pool);
+  const pool = roomPoolItems(room);
   const used = new Set(room.usedIds);
   const free = logic.pickRandomFree(pool, used);
   const freeTo = 1 - buyerIdx;
@@ -205,13 +216,14 @@ async function handleApi(req, res, url) {
     const body = await readBody(req).catch(() => null);
     if (!body) return sendJson(res, 400, { error: 'bad request' });
     const budget = body.budget === 20 ? 20 : 25;
-    const pool = ['saudi','asia','europe','england','spain','italy','germany','france','random'].includes(body.pool) ? body.pool : 'random';
+    const category = MODE_POOLS[body.category] ? body.category : 'football';
+    const pool = MODE_POOLS[category].includes(body.pool) ? body.pool : 'random';
     const code = makeCode();
     const token = makeToken();
     const host = newTeam(body, budget);
     host.tokenHash = hashToken(token);
     const room = {
-      code, pool, budget, phase: 'waiting', round: 1, turn: 0,
+      code, category, pool, budget, phase: 'waiting', round: 1, turn: 0,
       currentBid: 0, highBidder: null, starId: null, usedIds: [],
       lastRound: null, result: null, createdAt: Date.now(), finishedAt: null,
       teams: [host, newTeam({ name: '', formation: '1-2-1' }, budget)],
@@ -223,6 +235,15 @@ async function handleApi(req, res, url) {
   const code = String(parts[2] || '').toUpperCase();
   const room = rooms.get(code);
   const action = parts[3];
+
+  // POST /api/rooms/:code/preview — with the secret code only, reveal just
+  // the game category/pool so the guest setup matches (no names or data).
+  if (req.method === 'POST' && action === 'preview') {
+    if (rateLimited(req.socket.remoteAddress || 'unknown')) return sendJson(res, 429, { error: 'محاولات كثيرة، انتظر شوي' });
+    if (!room) return sendJson(res, 404, { error: 'ما لقينا غرفة بهذا الكود' });
+    if (room.phase !== 'waiting') return sendJson(res, 409, { error: 'الغرفة بدأت أو امتلأت' });
+    return sendJson(res, 200, { category: room.category || 'football', pool: room.pool, budget: room.budget });
+  }
 
   // POST /api/rooms/:code/join — only while waiting for the second player.
   if (req.method === 'POST' && action === 'join') {
