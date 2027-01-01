@@ -21,9 +21,11 @@ function persistName(cat, seat, value) {
     if ((value || '').trim()) localStorage.setItem(nameKey(cat, seat), value.trim());
   } catch { /* storage unavailable: name just won't persist */ }
 }
-// The match formation is random and the same for both teams (drawn at
-// match start locally, or once by the server for an online room).
-let setup = { pool: 'random', budget: 25, names: [savedName('football', 0), savedName('football', 1)] };
+// One shared formation, picked by hand in setup and played by both teams
+// (friend room: the host picks, the guest sees it and plays on it).
+// Random formation is reserved for the future online tournament /
+// play-vs-stranger mode only.
+let setup = { pool: 'random', budget: 25, formation: '1-2-1', names: [savedName('football', 0), savedName('football', 1)] };
 let game = null;
 let online = null;
 let joinCodePrefill = new URLSearchParams(location.search).get('room') || '';
@@ -284,7 +286,7 @@ function renderHome() {
     </div>
     <details class="how">
       <summary><span class="how-icon">${ICONS.trophy}</span> كيف تفوز؟</summary>
-      <p>قوتك هي <b>متوسط طاقة الخمسة</b> اللي جمعتهم، و<b>الأقوى يفوز دائمًا</b> بدون حظ. اللي يكسب السوم يدفع من فلوسه، والثاني ياخذ واحد عشوائي مجانًا. في الكورة <b>تشكيلة المباراة عشوائية ونفسها للفريقين</b>، وكل جولة لمركزها من الهجوم إلى الحارس: المعروض والعشوائي من نفس المركز. بعد 5 جولات مزاد تلعبون النتيجة.</p>
+      <p>قوتك هي <b>متوسط طاقة الخمسة</b> اللي جمعتهم، و<b>الأقوى يفوز دائمًا</b> بدون حظ. اللي يكسب السوم يدفع من فلوسه، والثاني ياخذ واحد عشوائي مجانًا. في الكورة <b>تختارون تشكيلة وحدة وتلعبون عليها الفريقين</b>، وكل جولة لمركزها من الهجوم إلى الحارس: المعروض والعشوائي من نفس المركز. بعد 5 جولات مزاد تلعبون النتيجة.</p>
     </details>
   </div>`;
 }
@@ -360,7 +362,15 @@ function formationPitch(f) {
   return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="1" y="1" width="${W-2}" height="${H-2}" rx="6" fill="#159a4c"/><line x1="1" y1="${H/2}" x2="${W-1}" y2="${H/2}" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><circle cx="${W/2}" cy="${H/2}" r="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><rect x="${W/2-16}" y="1" width="32" height="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><rect x="${W/2-16}" y="${H-10}" width="32" height="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/>${dots.join('')}</svg>`;
 }
 function formationBanner(f) {
-  return `<div class="formation-banner">${formationPitch(f)}<span>تشكيلة المباراة: <b>${esc(f)}</b><small>عشوائية، ونفسها للفريقين</small></span></div>`;
+  return `<div class="formation-banner">${formationPitch(f)}<span>تشكيلة المباراة: <b>${esc(f)}</b><small>نفسها للفريقين</small></span></div>`;
+}
+function formationGrid() {
+  return `<div class="grid formation-grid">${L.FORMATIONS.map(f => `
+    <button class="formation-btn ${setup.formation === f ? 'selected' : ''}" onclick="setFormation('${f}')" aria-label="تشكيلة ${f}">
+      ${formationPitch(f)}
+      <span class="formation-num">${f}</span>
+    </button>`).join('')}</div>
+  <p class="muted">تشكيلة وحدة للفريقين، وكل جولة لمركزها من الهجوم إلى الحارس.</p>`;
 }
 function sourceGrid() {
   if (category === 'football') {
@@ -392,12 +402,13 @@ function renderSetup() {
     <div class="panel">
       <h2>1 · ${sourceTitle}</h2>
       ${sourceGrid()}
-      <h2>2 · ${nameLabel(0)}</h2>
+      ${category === 'football' ? `<h2>2 · التشكيلة (نفسها للفريقين)</h2>
+      ${formationGrid()}` : ''}
+      <h2>${category === 'football' ? '3' : '2'} · ${nameLabel(0)}</h2>
       <input type="text" id="name0" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[0])}" oninput="nameTyped(0,this.value)">
-      ${category === 'football' ? `<p class="status-pill">تشكيلة المباراة <b>عشوائية</b> ونفسها للفريقين، وتظهر عند بدء اللعب. كل جولة لمركزها من الهجوم إلى الحارس.</p>` : ''}
-      ${twoNames ? `<h2>3 · ${nameLabel(1)}</h2>
+      ${twoNames ? `<h2>${category === 'football' ? '4' : '3'} · ${nameLabel(1)}</h2>
       <input type="text" id="name1" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[1])}" oninput="nameTyped(1,this.value)">` : ''}
-      <h2>${twoNames ? '4' : '3'} · الميزانية</h2>
+      <h2>${(category === 'football' ? 4 : 3) + (twoNames ? 1 : 0)} · الميزانية</h2>
       <div class="chips">
         <button class="${setup.budget === 20 ? 'selected' : ''}" onclick="setBudget(20)">20 ريال</button>
         <button class="${setup.budget === 25 ? 'selected' : ''}" onclick="setBudget(25)">25 ريال</button>
@@ -448,6 +459,7 @@ window.fetchJoinPreview = async () => {
 };
 
 window.setPool = id => { saveSetupInputs(); setup.pool = id; renderSetup(); };
+window.setFormation = f => { saveSetupInputs(); if (L.FORMATIONS.includes(f)) setup.formation = f; renderSetup(); };
 window.setBudget = b => { saveSetupInputs(); setup.budget = b; renderSetup(); };
 function saveSetupInputs() {
   const n0 = document.getElementById('name0'); if (n0 && n0.value.trim()) { setup.names[0] = n0.value; persistName(category, 0, n0.value); }
@@ -461,7 +473,7 @@ function startLocal() {
   const defaults = category === 'football' ? ['فريقي', mode === 'computer' ? 'الكمبيوتر' : 'الفريق الثاني']
     : category === 'cities' ? ['مدينتي', mode === 'computer' ? 'مدينة الكمبيوتر' : 'المدينة الثانية']
     : ['سفينتي', mode === 'computer' ? 'سفينة الكمبيوتر' : 'السفينة الثانية'];
-  const formation = L.randomFormation();
+  const formation = L.FORMATIONS.includes(setup.formation) ? setup.formation : '1-2-1';
   game = {
     category, pool: setup.pool, budget: setup.budget, formation, roundPos: null, phase: 'auction', round: 1,
     turn: 0, currentBid: 0, highBidder: null, star: null, usedIds: [],
@@ -526,7 +538,7 @@ window.startGame = async () => {
   saveSetupInputs(); errorMsg = '';
   if (mode !== 'online') return startLocal();
   try {
-    const data = await api('/api/rooms', { body: { name: setup.names[0], category, pool: setup.pool, budget: setup.budget } });
+    const data = await api('/api/rooms', { body: { name: setup.names[0], category, pool: setup.pool, budget: setup.budget, formation: setup.formation } });
     online = { code: data.code, token: data.token, poll: null };
     localStorage.setItem('ana-token-' + data.code, data.token);
     game = data.room;
@@ -541,7 +553,7 @@ window.joinRoom = async () => {
   joinForm = { code, name };
   persistName(category, 0, name);
   try {
-    // Server drew the room's random formation; guest sends only the name.
+    // Host picked the room's shared formation; guest sends only the name.
     const data = await api(`/api/rooms/${code}/join`, { body: { name } });
     online = { code: data.code, token: data.token, poll: null };
     localStorage.setItem('ana-token-' + data.code, data.token);

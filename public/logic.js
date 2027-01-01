@@ -26,8 +26,10 @@
   function roundPosition(formation, round) {
     return formationPositions(formation)[round - 1] || null;
   }
-  // The match formation is random (never hand-picked) and the same for
-  // both teams: drawn once per match/room from the six formations.
+  // Reserved for the future online tournament / play-vs-stranger mode,
+  // where the match formation will be drawn at random (same for both
+  // teams). Current modes (friend room, same device, vs computer) pick
+  // one shared formation by hand instead, so this is not used yet.
   function randomFormation(rnd) {
     return FORMATIONS[Math.floor((rnd || Math.random)() * FORMATIONS.length)];
   }
