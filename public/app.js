@@ -4,6 +4,7 @@ const ITEMS = window.ANA_ITEMS;
 const L = window.ANA_LOGIC;
 const app = document.getElementById('app');
 const POS_AR = { GK: 'حارس', DEF: 'مدافع', MID: 'وسط', FWD: 'مهاجم' };
+const ROUND_POS_AR = { GK: 'حارس', DEF: 'دفاع', MID: 'وسط', FWD: 'هجوم' };
 const ALL_CATS = Object.assign({}, categories, ITEMS.CITY_CATS, ITEMS.SEA_CATS);
 const MODES = ITEMS.MODES;
 
@@ -20,13 +21,14 @@ function persistName(cat, seat, value) {
     if ((value || '').trim()) localStorage.setItem(nameKey(cat, seat), value.trim());
   } catch { /* storage unavailable: name just won't persist */ }
 }
-let setup = { pool: 'random', budget: 25, names: [savedName('football', 0), savedName('football', 1)], formations: ['1-2-1', '1-2-1'] };
+// One shared formation: both teams start with the same formation.
+let setup = { pool: 'random', budget: 25, names: [savedName('football', 0), savedName('football', 1)], formation: '1-2-1' };
 let game = null;
 let online = null;
 let joinCodePrefill = new URLSearchParams(location.search).get('room') || '';
 let joinScreen = false;
 let joinForm = { code: '', name: '' };
-let joinPreview = null;     // { category, pool, budget } from server preview
+let joinPreview = null;     // { category, pool, budget, formation } from server preview
 let errorMsg = '';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -127,8 +129,10 @@ function miniCard(p, extraStyle) {
 }
 
 function pitch(t) {
-  const [d, m, f] = t.formation.split('-').map(Number);
-  const lines = [['FWD', f], ['MID', m], ['DEF', d], ['GK', 1]];
+  const positions = L.formationPositions(t.formation);
+  const lines = ['FWD', 'MID', 'DEF', 'GK']
+    .map(pos => [pos, positions.filter(x => x === pos).length])
+    .filter(([, count]) => count > 0);
   const used = new Set();
   const rows = lines.map(([pos, count]) => {
     const slots = [];
@@ -279,7 +283,7 @@ function renderHome() {
     </div>
     <details class="how">
       <summary><span class="how-icon">${ICONS.trophy}</span> كيف تفوز؟</summary>
-      <p>قوتك هي <b>متوسط طاقة الخمسة</b> اللي جمعتهم، و<b>الأقوى يفوز دائمًا</b> بدون حظ. اللي يكسب السوم يدفع من فلوسه، والثاني ياخذ واحد عشوائي مجانًا. بعد 5 جولات مزاد تلعبون النتيجة.</p>
+      <p>قوتك هي <b>متوسط طاقة الخمسة</b> اللي جمعتهم، و<b>الأقوى يفوز دائمًا</b> بدون حظ. اللي يكسب السوم يدفع من فلوسه، والثاني ياخذ واحد عشوائي مجانًا. في الكورة الفريقان يبدؤون <b>بنفس التشكيلة</b>، وكل جولة لمركزها من الهجوم إلى الحارس: المعروض والعشوائي من نفس المركز. بعد 5 جولات مزاد تلعبون النتيجة.</p>
     </details>
   </div>`;
 }
@@ -354,8 +358,8 @@ function formationPitch(f) {
   });
   return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="1" y="1" width="${W-2}" height="${H-2}" rx="6" fill="#159a4c"/><line x1="1" y1="${H/2}" x2="${W-1}" y2="${H/2}" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><circle cx="${W/2}" cy="${H/2}" r="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><rect x="${W/2-16}" y="1" width="32" height="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><rect x="${W/2-16}" y="${H-10}" width="32" height="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/>${dots.join('')}</svg>`;
 }
-function formationGrid(idx) {
-  return `<div class="formation-grid">${L.FORMATIONS.map(f => `<button class="formation-btn ${setup.formations[idx] === f ? 'selected' : ''}" onclick="setFormation(${idx},'${f}')" aria-label="تشكيلة ${f}">${formationPitch(f)}<span class="formation-num">${f}</span></button>`).join('')}</div>`;
+function formationGrid() {
+  return `<div class="formation-grid">${L.FORMATIONS.map(f => `<button class="formation-btn ${setup.formation === f ? 'selected' : ''}" onclick="setFormation('${f}')" aria-label="تشكيلة ${f}">${formationPitch(f)}<span class="formation-num">${f}</span></button>`).join('')}</div>`;
 }
 function sourceGrid() {
   if (category === 'football') {
@@ -389,10 +393,10 @@ function renderSetup() {
       ${sourceGrid()}
       <h2>2 · ${nameLabel(0)}</h2>
       <input type="text" id="name0" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[0])}" oninput="nameTyped(0,this.value)">
-      ${category === 'football' ? `<label>التشكيلة</label>${formationGrid(0)}` : ''}
+      ${category === 'football' ? `<label>التشكيلة (نفسها للفريقين)</label>${formationGrid()}
+      <p class="muted">الفريقان يبدؤون بنفس التشكيلة، وكل جولة لمركزها من الهجوم إلى الحارس.</p>` : ''}
       ${twoNames ? `<h2>3 · ${nameLabel(1)}</h2>
-      <input type="text" id="name1" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[1])}" oninput="nameTyped(1,this.value)">
-      ${category === 'football' ? `<label>التشكيلة</label>${formationGrid(1)}` : ''}` : ''}
+      <input type="text" id="name1" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[1])}" oninput="nameTyped(1,this.value)">` : ''}
       <h2>${twoNames ? '4' : '3'} · الميزانية</h2>
       <div class="chips">
         <button class="${setup.budget === 20 ? 'selected' : ''}" onclick="setBudget(20)">20 ريال</button>
@@ -418,7 +422,7 @@ function renderJoin() {
         <p class="status-pill">طور اللعب: <b>${esc(meta.label)}</b> · الميزانية ${joinPreview.budget} ريال</p>
         <label>${esc(meta.teamLabel)}</label>
         <input type="text" id="joinName" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(joinForm.name)}" oninput="joinNameTyped(this.value)">
-        ${cat === 'football' ? `<label>تشكيلتك</label>${formationGrid(1)}` : ''}
+        ${cat === 'football' ? `<p class="status-pill">التشكيلة: <b>${esc(joinPreview.formation || '1-2-1')}</b> (نفس تشكيلة صاحب الغرفة)</p>` : ''}
         <p></p><button class="primary" onclick="joinRoom()">دخول اللعبة</button>`
       : `<p></p><button class="primary" onclick="fetchJoinPreview()">التالي</button>`}
       <p class="muted">أو امسح باركود صاحبك بكاميرا جوالك وبيفتح رابط الغرفة هنا على طول.</p>
@@ -438,6 +442,7 @@ window.fetchJoinPreview = async () => {
   try {
     joinPreview = await api(`/api/rooms/${code}/preview`, { body: {} });
     category = joinPreview.category;
+    if (joinPreview.formation) setup.formation = joinPreview.formation;
     if (!joinForm.name) joinForm.name = savedName(category, 0);
   } catch (e) { errorMsg = e.message; joinPreview = null; }
   renderJoin();
@@ -445,10 +450,7 @@ window.fetchJoinPreview = async () => {
 
 window.setPool = id => { saveSetupInputs(); setup.pool = id; renderSetup(); };
 window.setBudget = b => { saveSetupInputs(); setup.budget = b; renderSetup(); };
-window.setFormation = (i, f) => {
-  saveSetupInputs(); setup.formations[i] = f;
-  if (mode === 'online' && joinScreen) renderJoin(); else renderSetup();
-};
+window.setFormation = f => { saveSetupInputs(); setup.formation = f; renderSetup(); };
 function saveSetupInputs() {
   const n0 = document.getElementById('name0'); if (n0 && n0.value.trim()) { setup.names[0] = n0.value; persistName(category, 0, n0.value); }
   const n1 = document.getElementById('name1'); if (n1 && n1.value.trim()) { setup.names[1] = n1.value; persistName(category, 1, n1.value); }
@@ -462,12 +464,12 @@ function startLocal() {
     : category === 'cities' ? ['مدينتي', mode === 'computer' ? 'مدينة الكمبيوتر' : 'المدينة الثانية']
     : ['سفينتي', mode === 'computer' ? 'سفينة الكمبيوتر' : 'السفينة الثانية'];
   game = {
-    category, pool: setup.pool, budget: setup.budget, phase: 'auction', round: 1,
+    category, pool: setup.pool, budget: setup.budget, formation: setup.formation, roundPos: null, phase: 'auction', round: 1,
     turn: 0, currentBid: 0, highBidder: null, star: null, usedIds: [],
     lastRound: null, result: null,
     teams: [0, 1].map(i => ({
       name: (setup.names[i] || '').trim() || defaults[i],
-      formation: setup.formations[i], money: setup.budget, spent: 0, squad: [],
+      formation: setup.formation, money: setup.budget, spent: 0, squad: [],
     })),
   };
   localStartRound();
@@ -475,7 +477,10 @@ function startLocal() {
 }
 function localStartRound() {
   const pool = itemsFor(game.category, game.pool);
-  const star = L.pickStar(pool, new Set(game.usedIds));
+  game.roundPos = game.category === 'football' ? L.roundPosition(game.formation, game.round) : null;
+  const star = game.roundPos
+    ? L.pickStarForPosition(pool, players, new Set(game.usedIds), game.roundPos)
+    : L.pickStar(pool, new Set(game.usedIds));
   game.star = star; game.usedIds.push(star.id);
   game.currentBid = 0; game.highBidder = null;
   game.turn = game.round % 2 === 0 ? 1 : 0;
@@ -484,13 +489,15 @@ function localStartRound() {
 }
 function localFinishRound(buyer, price) {
   const pool = itemsFor(game.category, game.pool);
-  const free = L.pickRandomFree(pool, new Set(game.usedIds));
+  const free = game.roundPos
+    ? L.pickRandomFreeForPosition(pool, players, new Set(game.usedIds), game.roundPos)
+    : L.pickRandomFree(pool, new Set(game.usedIds));
   const freeTo = 1 - buyer;
   const paid = Math.min(price, game.teams[buyer].money);
   game.teams[buyer].money -= paid; game.teams[buyer].spent += paid;
   game.teams[buyer].squad.push(game.star);
   if (free) { game.teams[freeTo].squad.push(free); game.usedIds.push(free.id); }
-  game.lastRound = { bought: game.star, price: paid, buyer, free, freeTo };
+  game.lastRound = { bought: game.star, price: paid, buyer, free, freeTo, pos: game.roundPos };
   game.phase = 'roundEnd';
   if (game.round >= 5) game.result = L.matchResult(game.teams[0].squad, game.teams[1].squad);
 }
@@ -520,7 +527,7 @@ window.startGame = async () => {
   saveSetupInputs(); errorMsg = '';
   if (mode !== 'online') return startLocal();
   try {
-    const data = await api('/api/rooms', { body: { name: setup.names[0], formation: setup.formations[0], category, pool: setup.pool, budget: setup.budget } });
+    const data = await api('/api/rooms', { body: { name: setup.names[0], formation: setup.formation, category, pool: setup.pool, budget: setup.budget } });
     online = { code: data.code, token: data.token, poll: null };
     localStorage.setItem('ana-token-' + data.code, data.token);
     game = data.room;
@@ -535,7 +542,8 @@ window.joinRoom = async () => {
   joinForm = { code, name };
   persistName(category, 0, name);
   try {
-    const data = await api(`/api/rooms/${code}/join`, { body: { name, formation: setup.formations[1] } });
+    // Server gives the guest the host's formation; guest sends only the name.
+    const data = await api(`/api/rooms/${code}/join`, { body: { name } });
     online = { code: data.code, token: data.token, poll: null };
     localStorage.setItem('ana-token-' + data.code, data.token);
     game = data.room;
@@ -610,7 +618,7 @@ function renderWaiting(g) {
   const link = `${location.origin}${location.pathname}?room=${online.code}`;
   app.innerHTML = `
     <h1>غرفتك جاهزة</h1>
-    <p class="muted">طور اللعب: <b>${esc(modeMeta(g.category).label)}</b> · خلّ صاحبك يمسح الباركود بكاميرا جواله، أو يفتح رابط الدخول، أو يكتب الكود في اللعبة</p>
+    <p class="muted">طور اللعب: <b>${esc(modeMeta(g.category).label)}</b>${g.category === 'football' ? ` · التشكيلة <b>${esc(g.formation || g.teams[0].formation)}</b> نفسها للفريقين` : ''} · خلّ صاحبك يمسح الباركود بكاميرا جواله، أو يفتح رابط الدخول، أو يكتب الكود في اللعبة</p>
     <div class="code-big">${esc(online.code)}</div>
     <div id="qr"></div>
     <button class="primary" onclick="copyInvite()">نسخ رابط الدخول</button>
@@ -632,7 +640,7 @@ function renderAuction(g) {
   app.innerHTML = `
     ${moneyBar(g)}
     ${poolBanner(g)}
-    <h1>الجولة ${g.round} من 5</h1>
+    <h1>الجولة ${g.round} من 5${g.roundPos ? ': ' + ROUND_POS_AR[g.roundPos] : ''}</h1>
     ${itemCard(g.star)}
     <p class="status-pill">${g.currentBid
       ? `أعلى سومة <b>${g.currentBid} ريال</b> من ${esc(g.teams[g.highBidder].name)}`
@@ -653,7 +661,7 @@ function renderRoundEnd(g) {
   app.innerHTML = `
     ${moneyBar(g)}
     ${poolBanner(g)}
-    <h1>نهاية الجولة ${g.round}</h1>
+    <h1>نهاية الجولة ${g.round}${lr.pos ? ': ' + ROUND_POS_AR[lr.pos] : ''}</h1>
     <div class="two">
       ${itemCard(lr.bought, `<div class="price">اشتراه ${esc(g.teams[lr.buyer].name)} بـ ${lr.price} ريال</div>`)}
       ${itemCard(lr.free, `<div class="price">${meta.noun} عشوائي مجانًا لـ ${esc(g.teams[lr.freeTo].name)}</div>`)}

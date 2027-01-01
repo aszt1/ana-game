@@ -6,6 +6,27 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const FORMATIONS = ['1-2-1', '2-1-1', '1-1-2', '2-2', '3-1', '1-3'];
 
+  // Formation positions from attack to goalkeeper. Three-part formations are
+  // DEF-MID-FWD (1-2-1); two-part ones are DEF-FWD with no midfield (2-2).
+  // The goalkeeper is always the fifth player. Both teams share one formation,
+  // and auction round N is played for formationPositions(formation)[N - 1]:
+  // the star and the random free player are both from that round's position.
+  function formationPositions(formation) {
+    const parts = String(formation || '1-2-1').split('-').map(Number);
+    const [def, mid, fwd] = parts.length === 2
+      ? [parts[0], 0, parts[1]]
+      : [parts[0] || 1, parts[1] || 0, parts[2] || 1];
+    return [
+      ...Array(fwd).fill('FWD'),
+      ...Array(mid).fill('MID'),
+      ...Array(def).fill('DEF'),
+      'GK',
+    ];
+  }
+  function roundPosition(formation, round) {
+    return formationPositions(formation)[round - 1] || null;
+  }
+
   function strength(squad) {
     if (!squad.length) return 0;
     return Math.round((squad.reduce((s, p) => s + p.rating, 0) / squad.length) * 10) / 10;
@@ -51,6 +72,21 @@
     return avail[Math.floor((rnd || Math.random)() * avail.length)];
   }
 
+  // Position-locked picks for football rounds. Draw from the chosen
+  // league/source pool first; only if that pool has no unused player left in
+  // the round's position, widen to the fallback pool (all players) — still
+  // the same position, never a different one.
+  function pickStarForPosition(pool, fallbackPool, usedIds, pos, rnd) {
+    const inPool = pool.filter(p => p.pos === pos);
+    return pickStar(inPool, usedIds, rnd)
+      || pickStar((fallbackPool || []).filter(p => p.pos === pos), usedIds, rnd);
+  }
+  function pickRandomFreeForPosition(pool, fallbackPool, usedIds, pos, rnd) {
+    const inPool = pool.filter(p => p.pos === pos);
+    return pickRandomFree(inPool, usedIds, rnd)
+      || pickRandomFree((fallbackPool || []).filter(p => p.pos === pos), usedIds, rnd);
+  }
+
   // Computer bidding: value-based, respects remaining budget and rounds left.
   function aiDecision(state, rnd) {
     const { star, currentBid, money, roundsLeft } = state;
@@ -66,5 +102,5 @@
     return { action: 'bid', amount: currentBid + jump };
   }
 
-  return { FORMATIONS, strength, matchResult, shuffle, pickStar, pickRandomFree, aiDecision };
+  return { FORMATIONS, formationPositions, roundPosition, strength, matchResult, shuffle, pickStar, pickRandomFree, pickStarForPosition, pickRandomFreeForPosition, aiDecision };
 });
