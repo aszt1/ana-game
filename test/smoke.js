@@ -7,6 +7,7 @@ try { fs.unlinkSync(process.env.ANA_DATA_FILE); } catch {}
 const assert = require('assert');
 const { createServer, cleanupRooms, _rooms } = require('../server.js');
 const { players, poolPlayers } = require('../public/players.js');
+const itemsData = require('../public/items.js');
 const L = require('../public/logic.js');
 
 async function main() {
@@ -18,6 +19,35 @@ async function main() {
   for (const pool of ['saudi','asia','europe','england','spain','italy','germany','france','random']) {
     assert(poolPlayers(pool).length >= 20, pool + ' pool too small: ' + poolPlayers(pool).length);
   }
+  // --- non-football modes data ---
+  assert(itemsData.cities.length >= 40, 'need 40+ landmarks, got ' + itemsData.cities.length);
+  assert(itemsData.sea.length >= 40, 'need 40+ sea items, got ' + itemsData.sea.length);
+  for (const src of ['saudi','gulf','world','random']) {
+    assert(itemsData.modeItems('cities', src).length >= 10, 'cities/' + src + ' too small');
+  }
+  for (const src of ['creatures','ships','random']) {
+    assert(itemsData.modeItems('sea', src).length >= 10, 'sea/' + src + ' too small');
+  }
+  const appSrc = fs.readFileSync(require('path').join(__dirname, '..', 'public', 'app.js'), 'utf8');
+  assert(!appSrc.includes('نفس الجوال'), 'old same-phone label must be gone');
+  assert(appSrc.includes('نفس الجهاز'), 'same-device label present');
+  assert(appSrc.includes('العب ضد العالم'), 'locked world mode present');
+  // full simulated sea match (client logic)
+  {
+    const pool = itemsData.modeItems('sea', 'random');
+    const used = new Set();
+    const squads = [[], []];
+    for (let round = 1; round <= 5; round++) {
+      const star = L.pickStar(pool, used); used.add(star.id);
+      squads[round % 2].push(star);
+      const free = L.pickRandomFree(pool, used); used.add(free.id);
+      squads[1 - (round % 2)].push(free);
+    }
+    assert.strictEqual(squads[0].length, 5);
+    assert.strictEqual(squads[1].length, 5);
+    console.log('sea simulation:', L.matchResult(squads[0], squads[1]));
+  }
+
   // --- result logic: stronger always wins, tie draws ---
   const sq = r => Array.from({ length: 5 }, () => ({ rating: r }));
   assert.strictEqual(L.matchResult(sq(90.2), sq(90)).winner, 0);
@@ -131,6 +161,36 @@ async function main() {
     // Second room isolation: its token cannot read the first room.
     const other = await call('POST', '/api/rooms', { name: 'غرفة ثانية', pool: 'random', budget: 20 });
     assert.strictEqual((await call('GET', `/api/rooms/${code}`, null, other.data.token)).status, 403);
+
+    // Cities online room: guest preview sees same category, joins, full match.
+    const cityRoom = await call('POST', '/api/rooms', { name: 'مدينة آسر', category: 'cities', pool: 'gulf', budget: 25 });
+    assert.strictEqual(cityRoom.status, 201);
+    assert.strictEqual(cityRoom.data.room.category, 'cities');
+    const preview = await call('POST', `/api/rooms/${cityRoom.data.code}/preview`, {});
+    assert.strictEqual(preview.status, 200);
+    assert.strictEqual(preview.data.category, 'cities');
+    assert(!JSON.stringify(preview.data).includes('مدينة آسر'), 'preview leaked host name');
+    const cityJoin = await call('POST', `/api/rooms/${cityRoom.data.code}/join`, { name: 'مدينة حسن' });
+    assert.strictEqual(cityJoin.status, 200);
+    assert.strictEqual(cityJoin.data.room.category, 'cities');
+    const cityTokens = [cityRoom.data.token, cityJoin.data.token];
+    let cityView = cityJoin.data.room;
+    for (let round = 1; round <= 5; round++) {
+      assert.strictEqual(cityView.phase, 'auction');
+      assert(cityView.star && cityView.star.kind === 'cities', 'landmark presented');
+      const opener = cityView.turn;
+      assert.strictEqual((await call('POST', `/api/rooms/${cityRoom.data.code}/bid`, { amount: 2 }, cityTokens[opener])).status, 200);
+      const passed = await call('POST', `/api/rooms/${cityRoom.data.code}/pass`, {}, cityTokens[1 - opener]);
+      assert.strictEqual(passed.status, 200);
+      assert(passed.data.room.lastRound.bought && passed.data.room.lastRound.free, 'both landmark cards');
+      cityView = (await call('POST', `/api/rooms/${cityRoom.data.code}/next`, {}, cityTokens[0])).data.room;
+    }
+    assert.strictEqual(cityView.phase, 'finished');
+    assert.strictEqual(cityView.teams[0].squad.length, 5);
+    assert.strictEqual(cityView.teams[1].squad.length, 5);
+    console.log('cities online match:', cityView.result,
+      cityView.teams.map(t => `${t.name}: ${t.squad.map(p => p.name).join('، ')}`).join(' | '));
+    _rooms().delete(cityRoom.data.code);
 
     // Cleanup: age the other room past 7 days, finished room past 1 day.
     const roomsMap = _rooms();
