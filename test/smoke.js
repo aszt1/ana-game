@@ -48,6 +48,38 @@ async function main() {
     console.log('sea simulation:', L.matchResult(squads[0], squads[1]));
   }
 
+  // --- one shared formation, position-locked rounds (all six formations) ---
+  assert.deepStrictEqual(L.formationPositions('1-2-1'), ['FWD','MID','MID','DEF','GK']);
+  assert.deepStrictEqual(L.formationPositions('2-1-1'), ['FWD','MID','DEF','DEF','GK']);
+  assert.deepStrictEqual(L.formationPositions('1-1-2'), ['FWD','FWD','MID','DEF','GK']);
+  assert.deepStrictEqual(L.formationPositions('2-2'), ['FWD','FWD','DEF','DEF','GK']);
+  assert.deepStrictEqual(L.formationPositions('3-1'), ['FWD','DEF','DEF','DEF','GK']);
+  assert.deepStrictEqual(L.formationPositions('1-3'), ['FWD','FWD','FWD','DEF','GK']);
+  for (const formation of L.FORMATIONS) {
+    for (const poolId of ['saudi','asia','europe','england','spain','italy','germany','france','random']) {
+      const pool = poolPlayers(poolId);
+      const used = new Set();
+      const squads = [[], []];
+      for (let round = 1; round <= 5; round++) {
+        const pos = L.roundPosition(formation, round);
+        const star = L.pickStarForPosition(pool, players, used, pos);
+        assert(star && star.pos === pos, `${formation}/${poolId} round ${round} star pos`);
+        assert(!used.has(star.id), 'star repeated'); used.add(star.id);
+        const free = L.pickRandomFreeForPosition(pool, players, used, pos);
+        assert(free && free.pos === pos, `${formation}/${poolId} round ${round} free pos`);
+        assert(!used.has(free.id), 'free repeated'); used.add(free.id);
+        squads[round % 2].push(star); squads[1 - (round % 2)].push(free);
+      }
+      // Each squad's positions exactly match the shared formation.
+      const want = L.formationPositions(formation).slice().sort().join(',');
+      for (const sqd of squads) {
+        assert.strictEqual(sqd.map(x => x.pos).sort().join(','), want,
+          `${formation}/${poolId} squad positions`);
+      }
+    }
+  }
+  console.log('shared formation + position rounds ok for all 6 formations x 9 pools');
+
   // --- result logic: stronger always wins, tie draws ---
   const sq = r => Array.from({ length: 5 }, () => ({ rating: r }));
   assert.strictEqual(L.matchResult(sq(90.2), sq(90)).winner, 0);
@@ -117,12 +149,18 @@ async function main() {
     assert.strictEqual(wrong.status, 403);
     assert(!JSON.stringify(wrong.data).includes('آسر'), 'room data leaked to wrong token');
 
+    const hostPreview = await call('POST', `/api/rooms/${code}/preview`, {});
+    assert.strictEqual(hostPreview.data.formation, '1-2-1', 'preview shows host formation');
+    // Guest tries a different formation: server must force the host's.
     const joined = await call('POST', `/api/rooms/${code}/join`, { name: 'حسن', formation: '2-1-1' });
     assert.strictEqual(joined.status, 200);
     const guestToken = joined.data.token;
     let room = joined.data.room;
     assert.strictEqual(room.phase, 'auction');
     assert(room.star && room.star.name, 'star presented');
+    assert.strictEqual(room.formation, '1-2-1');
+    assert.deepStrictEqual(room.teams.map(t => t.formation), ['1-2-1', '1-2-1'],
+      'both teams share the host formation online');
 
     // A third person cannot join a started room.
     assert.strictEqual((await call('POST', `/api/rooms/${code}/join`, { name: 'ثالث' })).status, 409);
@@ -132,6 +170,9 @@ async function main() {
     for (let round = 1; round <= 5; round++) {
       let view = (await call('GET', `/api/rooms/${code}`, null, hostToken)).data.room;
       assert.strictEqual(view.phase, 'auction');
+      const wantPos = L.roundPosition('1-2-1', round);
+      assert.strictEqual(view.roundPos, wantPos, 'round position announced');
+      assert.strictEqual(view.star.pos, wantPos, 'star from round position');
       const opener = view.turn;
       const bid = await call('POST', `/api/rooms/${code}/bid`, { amount: 2 }, tokens[opener]);
       assert.strictEqual(bid.status, 200, JSON.stringify(bid.data));
@@ -142,6 +183,9 @@ async function main() {
       room = passed.data.room;
       assert.strictEqual(room.phase, 'roundEnd');
       assert(room.lastRound.bought && room.lastRound.free, 'both round cards present');
+      assert.strictEqual(room.lastRound.bought.pos, wantPos, 'bought from round position');
+      assert.strictEqual(room.lastRound.free.pos, wantPos, 'random free from round position');
+      assert.notStrictEqual(room.lastRound.bought.id, room.lastRound.free.id, 'no repeat in round');
       assert.strictEqual(room.lastRound.price, 2);
       assert.strictEqual(room.teams[0].squad.length, round);
       assert.strictEqual(room.teams[1].squad.length, round);
@@ -151,6 +195,10 @@ async function main() {
       room = nxt.data.room;
     }
     assert.strictEqual(room.phase, 'finished');
+    for (const t of room.teams) {
+      assert.strictEqual(t.squad.map(x => x.pos).sort().join(','),
+        L.formationPositions('1-2-1').slice().sort().join(','), 'final squad positions match formation');
+    }
     assert(room.result && typeof room.result.strengthA === 'number');
     const stronger = room.result.strengthA === room.result.strengthB ? null
       : (room.result.strengthA > room.result.strengthB ? 0 : 1);
