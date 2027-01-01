@@ -22,6 +22,12 @@ async function main() {
   // --- non-football modes data ---
   assert(itemsData.cities.length >= 40, 'need 40+ landmarks, got ' + itemsData.cities.length);
   assert(itemsData.sea.length >= 40, 'need 40+ sea items, got ' + itemsData.sea.length);
+  // every card has a photo: zero letter cards in all three modes
+  assert(players.every(p => p.photo), 'all players have photos');
+  assert(itemsData.cities.every(x => x.photo), 'all landmarks have photos');
+  assert(itemsData.sea.every(x => x.photo), 'all sea items have photos');
+  for (const h of ['إثراء','جدة التاريخية (البلد)','قصر شبرا','قرية رجال ألمع','بيت نصيف','قصر المربع','سوق عكاظ','قصر المصمك','حي الطريف بالدرعية','العلا والحجر'])
+    assert(itemsData.cities.find(x => x.name === h), 'heritage present: ' + h);
   for (const src of ['saudi','gulf','world','random']) {
     assert(itemsData.modeItems('cities', src).length >= 10, 'cities/' + src + ' too small');
   }
@@ -164,7 +170,18 @@ async function main() {
   try {
     const home = await fetch(base + '/');
     assert.strictEqual(home.status, 200);
-    assert((await home.text()).includes('ANA'));
+    const homeText = await home.text();
+    assert(homeText.includes('ANA'));
+    assert(homeText.includes('النسخة 17'), 'version footer shown');
+    assert.strictEqual(home.headers.get('cache-control'), 'no-cache', 'HTML revalidates');
+    for (const f of ['/app.js', '/style.css', '/players.js', '/items.js', '/manifest.webmanifest']) {
+      const r = await fetch(base + f);
+      assert.strictEqual(r.headers.get('cache-control'), 'no-cache', f + ' revalidates');
+      await r.text();
+    }
+    const ver = await fetch(base + '/api/version');
+    assert.strictEqual((await ver.json()).version, 17, 'version endpoint');
+    assert.strictEqual(ver.headers.get('cache-control'), 'no-store');
 
     // Host hand-picks one shared formation for both teams.
     const created = await call('POST', '/api/rooms', { name: 'آسر', formation: '2-1-1', pool: 'saudi', budget: 25 });
