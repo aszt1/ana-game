@@ -204,14 +204,17 @@ function serveStatic(req, res, urlPath) {
     if (err) { // SPA fallback for /?room=CODE style links
       return fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, html) => {
         if (e2) { res.writeHead(404); return res.end('Not found'); }
-        res.writeHead(200, { 'Content-Type': MIME['.html'], 'X-Content-Type-Options': 'nosniff' });
+        res.writeHead(200, { 'Content-Type': MIME['.html'], 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' });
         res.end(html);
       });
     }
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
       'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': 'public, max-age=3600',
+      // HTML/JS/CSS/manifest must revalidate so home-screen installs pick
+      // up updates immediately; images/icons may cache for an hour.
+      'Cache-Control': ['.html', '.js', '.css', '.webmanifest', '.json'].includes(path.extname(file))
+        ? 'no-cache' : 'public, max-age=3600',
     });
     res.end(data);
   });
@@ -329,6 +332,7 @@ function createServer() {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     try {
+      if (url.pathname === '/api/version') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ version: 17 })); }
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
       if (url.pathname === '/healthz') { res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
       return serveStatic(req, res, url.pathname);
