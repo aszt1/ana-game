@@ -1,63 +1,73 @@
 'use strict';
 const { players, categories, pools, poolPlayers } = window.ANA_PLAYERS;
+const ITEMS = window.ANA_ITEMS;
 const L = window.ANA_LOGIC;
 const app = document.getElementById('app');
 const POS_AR = { GK: 'حارس', DEF: 'مدافع', MID: 'وسط', FWD: 'مهاجم' };
+const ALL_CATS = Object.assign({}, categories, ITEMS.CITY_CATS, ITEMS.SEA_CATS);
+const MODES = ITEMS.MODES;
 
 let mode = null;            // computer | same | online
+let category = 'football';  // football | cities | sea
 let setup = { pool: 'random', budget: 25, names: ['', ''], formations: ['1-2-1', '1-2-1'] };
-let game = null;            // local game state (same shape as server room view)
-let online = null;          // { code, token, poll }
+let game = null;
+let online = null;
 let joinCodePrefill = new URLSearchParams(location.search).get('room') || '';
-let joinScreen = false;     // true: show only the code-entry screen
+let joinScreen = false;
 let joinForm = { code: '', name: '' };
+let joinPreview = null;     // { category, pool, budget } from server preview
 let errorMsg = '';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const byId = id => players.find(p => p.id === id);
+const modeMeta = c => MODES[c] || MODES.football;
+function itemsFor(cat, pool) {
+  return cat === 'football' ? poolPlayers(pool) : ITEMS.modeItems(cat, pool);
+}
 
 const ANA_LOGO = `
-<svg viewBox="0 0 360 158" role="img" aria-label="ANA" direction="ltr">
+<svg viewBox="0 0 340 196" role="img" aria-label="ANA" direction="ltr">
   <defs>
     <linearGradient id="anaN" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f5c542"/><stop offset=".55" stop-color="#a8b83a"/><stop offset="1" stop-color="#159a4c"/>
+      <stop offset="0" stop-color="#a3c14a"/><stop offset="1" stop-color="#2fbf71"/>
+    </linearGradient>
+    <linearGradient id="anaLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f5c542"/><stop offset="1" stop-color="#2fbf71"/>
     </linearGradient>
   </defs>
-  <polygon points="180,4 186.5,22 205,22.5 190.5,33.5 195.5,52 180,41.5 164.5,52 169.5,33.5 155,22.5 173.5,22" fill="#f5c542" stroke="#d9a400" stroke-width="2" stroke-linejoin="round"/>
-  <g font-family="'IBM Plex Sans Arabic',system-ui,sans-serif" font-size="96" font-weight="700" font-style="italic" letter-spacing="2">
-    <text x="34" y="122" fill="currentColor">A</text>
-    <text x="126" y="122" fill="url(#anaN)">N</text>
-    <text x="224" y="122" fill="currentColor">A</text>
-  </g>
-  <line x1="26" y1="140" x2="334" y2="140" stroke="#159a4c" stroke-width="4" stroke-linecap="round"/>
-  <circle cx="180" cy="140" r="11" fill="none" stroke="#159a4c" stroke-width="3.5"/>
-  <g>
-    <circle cx="322" cy="128" r="15" fill="#ffffff" stroke="#14261b" stroke-width="2.5"/>
-    <polygon points="322,120 329,125 326.5,133 317.5,133 315,125" fill="#14261b"/>
-    <path d="M322 113v7M337 122l-8 3M332 139l-5.5-6M312 139l5.5-6M307 122l8 3" stroke="#14261b" stroke-width="2"/>
-  </g>
+  <circle cx="170" cy="98" r="92" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="2"/>
+  <polygon points="170,16 176.5,34.5 196,35 180.5,47 186,66 170,54.5 154,66 159.5,47 144,35 163.5,34.5" fill="#f5c542"/>
+  <text x="170" y="140" text-anchor="middle" font-family="'IBM Plex Sans Arabic',system-ui,sans-serif" font-size="96" font-weight="700" letter-spacing="4"><tspan fill="currentColor">A</tspan><tspan fill="url(#anaN)">N</tspan><tspan fill="currentColor">A</tspan></text>
+  <path d="M42 158 Q170 178 298 156" fill="none" stroke="url(#anaLine)" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="316" cy="154" r="10" fill="none" stroke="#f5c542" stroke-width="4"/>
+  <circle cx="316" cy="154" r="3.2" fill="#f5c542"/>
 </svg>`;
 
 const ICONS = {
-  formation: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/><circle cx="8.5" cy="19" r="2.2"/><circle cx="15.5" cy="19" r="2.2"/></svg>',
+  globe: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9Z"/></svg>',
   gavel: '<svg viewBox="0 0 24 24"><path d="m13.5 4.5 6 6M11 7l6 6M8.5 9.5l6 6M12.8 13.2 5 21M3 21h7"/></svg>',
-  trophy: '<svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4.5a2.5 2.5 0 0 0 2.6 4.4M17 5h2.5a2.5 2.5 0 0 1-2.6 4.4M12 14v3M8.5 20.5h7M10 17h4l.7 3.5H9.3L10 17Z"/></svg>',
+  shirt: '<svg viewBox="0 0 24 24"><path d="M8.5 4 3.5 7.5 6 11l2-1v10h8V10l2 1 2.5-3.5L15.5 4a3.5 3.5 0 0 1-7 0Z"/></svg>',
   users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M3.5 19.5c.7-3 2.8-4.5 5.5-4.5s4.8 1.5 5.5 4.5M16 5.2a3.4 3.4 0 0 1 0 5.9M17.8 15.3c1.6.7 2.5 2.1 2.9 4.2"/></svg>',
   barcode: '<svg viewBox="0 0 24 24"><path d="M4 7V5.5A1.5 1.5 0 0 1 5.5 4H7M17 4h1.5A1.5 1.5 0 0 1 20 5.5V7M20 17v1.5a1.5 1.5 0 0 1-1.5 1.5H17M7 20H5.5A1.5 1.5 0 0 1 4 18.5V17M7.5 8v8M11 8v8M14 8v8M16.8 8v8"/></svg>',
   phone: '<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M10.8 18.8h2.4"/></svg>',
   cpu: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 6V3M15 6V3M9 21v-3M15 21v-3M6 9H3M6 15H3M21 9h-3M21 15h-3"/></svg>',
+  ball: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m12 7 3 2.2-1.2 3.6h-3.6L9 9.2 12 7ZM12 3v4M20.5 9.5 15 9.2M17.5 19l-3.7-6.2M6.5 19l3.7-6.2M3.5 9.5 9 9.2"/></svg>',
+  city: '<svg viewBox="0 0 24 24"><path d="M4 21V9h6v12M10 21V4h7v17M17 21v-8h3v8M2.5 21h19M7 12h.01M7 15.5h.01M13.5 8h.01M13.5 11.5h.01M13.5 15h.01"/></svg>',
+  wave: '<svg viewBox="0 0 24 24"><path d="M2.5 9c2.4-2.4 4.8-2.4 7.2 0s4.8 2.4 7.1 0 3.4-2 4.7-1.2M2.5 14.5c2.4-2.4 4.8-2.4 7.2 0s4.8 2.4 7.1 0 3.4-2 4.7-1.2M2.5 20c2.4-2.4 4.8-2.4 7.2 0s4.8 2.4 7.1 0 3.4-2 4.7-1.2"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.2" r="1.6" fill="currentColor" stroke="none"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 5H4.5a2.5 2.5 0 0 0 2.6 4.4M17 5h2.5a2.5 2.5 0 0 1-2.6 4.4M12 14v3M8.5 20.5h7M10 17h4l.7 3.5H9.3L10 17Z"/></svg>',
 };
 
-function playerCard(p, extra) {
+function itemCard(p, extra) {
   if (!p) return '<div class="card" style="background:#374151"><div class="card-body">—</div></div>';
-  const cat = categories[p.cat] || categories.europe;
+  const cat = ALL_CATS[p.cat] || categories.europe;
   const initials = p.en.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   const photo = p.photo
     ? `<span class="initials" aria-hidden="true">${esc(initials)}</span><img src="${esc(p.photo)}" alt="${esc(p.name)}" loading="eager" fetchpriority="high" onerror="this.remove()">`
     : `<span class="initials" aria-hidden="true">${esc(initials)}</span>`;
+  const sub = p.pos ? (POS_AR[p.pos] || p.pos) : (p.sub || '');
   return `<div class="card" style="background:linear-gradient(165deg,${cat.color},${cat.color2})">
     <div class="card-photo">
-      <div class="rating"><div class="num">${p.rating}</div><span class="pos">${POS_AR[p.pos] || p.pos}</span></div>
+      <div class="rating"><div class="num">${p.rating}</div>${sub ? `<span class="pos">${esc(sub)}</span>` : ''}</div>
       <div class="cat">${esc(cat.label)}</div>
       ${photo}
     </div>
@@ -70,18 +80,39 @@ function playerCard(p, extra) {
 }
 
 function poolBanner(g) {
-  const p = pools.find(x => x.id === g.pool);
-  if (!p) return '';
-  return `<div class="pool-banner">${p.logo ? `<span class="pool-logo"><img src="${esc(p.logo)}" alt="${esc(p.label)}" onerror="this.parentNode.remove()"></span>` : ''}<span>${esc(p.label)}</span></div>`;
+  if (g.category === 'football') {
+    const p = pools.find(x => x.id === g.pool);
+    if (!p) return '';
+    return `<div class="pool-banner">${p.logo ? `<span class="pool-logo"><img src="${esc(p.logo)}" alt="${esc(p.label)}" onerror="this.parentNode.remove()"></span>` : ''}<span>${esc(p.label)}</span></div>`;
+  }
+  const meta = modeMeta(g.category);
+  const pool = (ITEMS.MODE_POOLS[g.category] || []).find(x => x.id === g.pool);
+  return `<div class="pool-banner"><span class="banner-icon">${g.category === 'cities' ? ICONS.city : ICONS.wave}</span><span>${esc(meta.label)}${pool ? ' · ' + esc(pool.label) : ''}</span></div>`;
 }
 
 function moneyBar(g) {
-  return `<div class="moneybar">${g.teams.map((t, i) => `
-    <div class="money ${g.phase === 'auction' && g.turn === i ? 'turn' : ''}">
-      <div class="tname">${esc(t.name)}</div>
-      <div class="big">${t.money} ريال</div>
-      <div class="sub">صرف ${t.spent} • لاعبين ${t.squad.length}/5</div>
-    </div>`).join('')}</div>`;
+  const meta = modeMeta(g.category);
+  const coin = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#f5c542" stroke="#d9a400" stroke-width="1.6"/><text x="12" y="16" text-anchor="middle" font-size="10" font-weight="700" fill="#7a5b00">ر</text></svg>';
+  return `<div class="moneybar">${g.teams.map((t, i) => {
+    const isTurn = g.phase === 'auction' && g.turn === i;
+    const isMe = mode === 'online' ? g.you === i : mode === 'computer' ? i === 0 : true;
+    const pct = Math.max(0, Math.min(100, Math.round(t.money / (g.budget || 25) * 100)));
+    return `
+    <div class="money ${isTurn ? 'turn' : ''}">
+      <div class="money-head"><span class="tname">${esc(t.name)}</span>${isTurn ? `<span class="turn-badge">${isMe ? 'دورك' : 'يسوم'}</span>` : ''}</div>
+      <div class="money-main">${coin}<span class="big">${t.money}</span><span class="money-label">باقي<br>ريال</span></div>
+      <div class="money-progress"><span style="width:${pct}%"></span></div>
+      <div class="money-foot"><span>صرف <b>${t.spent}</b></span><span>${meta.countLabel} <b>${t.squad.length}/5</b></span></div>
+    </div>`; }).join('')}</div>`;
+}
+
+function miniCard(p, extraStyle) {
+  const cat = ALL_CATS[p.cat] || categories.europe;
+  const initials = p.en.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  return `<div class="slot" style="background:linear-gradient(165deg,${cat.color},${cat.color2})${extraStyle ? ';' + extraStyle : ''}">
+    ${p.photo ? `<img src="${esc(p.photo)}" alt="${esc(p.name)}" onerror="this.outerHTML='<span class=slot-initials>${esc(initials)}</span>'">` : `<span class="slot-initials">${esc(initials)}</span>`}
+    <b>${esc(p.name)}</b><span class="slot-rating">${p.rating}</span>
+  </div>`;
 }
 
 function pitch(t) {
@@ -94,96 +125,315 @@ function pitch(t) {
       let p = t.squad.find(x => x.pos === pos && !used.has(x.id))
            || t.squad.find(x => !used.has(x.id));
       if (p) used.add(p.id);
-      slots.push(`<div class="slot">${p ? `<b>${esc(p.name)}</b>${p.rating}` : '—'}</div>`);
+      slots.push(p ? miniCard(p) : '<div class="slot empty">—</div>');
     }
     return `<div class="row">${slots.join('')}</div>`;
   }).join('');
   return `<div class="pitch">${rows}</div>`;
 }
 
+// Empty-city / sea backdrops drawn in code (inline SVG, no image files):
+// the landmark cards stand on the ground as the towers of your city.
+const CITY_BG = `<svg class="scene-bg" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="citySky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b1a4d"/><stop offset=".42" stop-color="#8a3b5c"/>
+      <stop offset=".72" stop-color="#e8804a"/><stop offset="1" stop-color="#f7c873"/>
+    </linearGradient>
+    <linearGradient id="cityGround" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6b4423"/><stop offset="1" stop-color="#33200f"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#citySky)"/>
+  <circle cx="322" cy="118" r="34" fill="#ffd98a" opacity=".9"/>
+  <circle cx="322" cy="118" r="52" fill="#ffd98a" opacity=".18"/>
+  <g fill="#fff" opacity=".75"><circle cx="42" cy="34" r="1.8"/><circle cx="96" cy="58" r="1.4"/><circle cx="168" cy="28" r="1.7"/><circle cx="238" cy="48" r="1.3"/><circle cx="356" cy="30" r="1.6"/><circle cx="64" cy="92" r="1.2"/><circle cx="286" cy="76" r="1.2"/></g>
+  <g fill="#3a2145" opacity=".55">
+    <rect x="-6" y="150" width="34" height="92"/><rect x="34" y="122" width="26" height="120"/>
+    <rect x="66" y="166" width="40" height="76"/><rect x="292" y="158" width="36" height="84"/>
+    <rect x="334" y="128" width="28" height="114"/><rect x="368" y="168" width="38" height="74"/>
+  </g>
+  <g fill="#ffd98a" opacity=".5">
+    <rect x="42" y="136" width="4" height="5"/><rect x="52" y="152" width="4" height="5"/><rect x="42" y="170" width="4" height="5"/>
+    <rect x="342" y="144" width="4" height="5"/><rect x="352" y="162" width="4" height="5"/><rect x="342" y="182" width="4" height="5"/>
+  </g>
+  <rect y="240" width="400" height="60" fill="url(#cityGround)"/>
+  <polygon points="118,300 282,300 232,240 168,240" fill="#241708" opacity=".85"/>
+  <g stroke="#f7c873" stroke-width="3" stroke-dasharray="10 12" opacity=".8"><line x1="200" y1="244" x2="200" y2="300"/></g>
+  <line x1="0" y1="240" x2="400" y2="240" stroke="#ffd98a" stroke-width="2" opacity=".65"/>
+</svg>`;
+
+const SEA_BG = `<svg class="scene-bg" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="seaSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <linearGradient id="seaWater" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0ea5e9"/><stop offset=".55" stop-color="#0369a1"/><stop offset="1" stop-color="#082f49"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="118" fill="url(#seaSky)"/>
+  <circle cx="66" cy="46" r="24" fill="#fef08a"/>
+  <circle cx="66" cy="46" r="38" fill="#fef08a" opacity=".25"/>
+  <g fill="#fff" opacity=".9">
+    <ellipse cx="252" cy="42" rx="42" ry="13"/><ellipse cx="282" cy="34" rx="30" ry="12"/>
+    <ellipse cx="356" cy="74" rx="34" ry="10"/><ellipse cx="128" cy="82" rx="30" ry="9"/>
+  </g>
+  <path d="M0 118 Q50 104 100 118 T200 118 T300 118 T400 118 V300 H0 Z" fill="url(#seaWater)"/>
+  <g fill="none" stroke="#bae6fd" stroke-width="3" stroke-linecap="round" opacity=".55">
+    <path d="M18 152 q16-10 32 0 t32 0"/><path d="M238 146 q16-10 32 0 t32 0"/>
+    <path d="M96 206 q16-10 32 0 t32 0"/><path d="M292 222 q16-10 32 0 t32 0"/>
+    <path d="M30 258 q16-10 32 0 t32 0"/>
+  </g>
+  <g fill="#e0f2fe" opacity=".5">
+    <circle cx="58" cy="188" r="4"/><circle cx="72" cy="168" r="3"/><circle cx="330" cy="186" r="4"/>
+    <circle cx="346" cy="164" r="2.6"/><circle cx="196" cy="238" r="3.4"/><circle cx="212" cy="218" r="2.4"/>
+  </g>
+  <path d="M0 300 V284 Q90 268 190 282 T400 280 V300 Z" fill="#0b3b57" opacity=".8"/>
+</svg>`;
+
+function scene(g, t) {
+  if (g.category === 'football') return pitch(t);
+  const isCity = g.category === 'cities';
+  const cls = isCity ? 'scene city-scene' : 'scene sea-scene';
+  // Skyline order: strongest tower in the middle, heights step down to the sides.
+  const sorted = t.squad.slice().sort((a, b) => b.rating - a.rating);
+  const order = [3, 1, 0, 2, 4].filter(i => i < sorted.length);
+  const placed = order.map(i => sorted[i]);
+  const seaLift = [14, 2, 20, 6, 16];
+  const cards = placed.map((p, i) => {
+    if (isCity) {
+      const h = Math.round(Math.max(148, Math.min(208, 148 + (p.rating - 70) * 2)));
+      return miniCard(p, `min-height:${h}px`);
+    }
+    return miniCard(p, `transform:translateY(${seaLift[i] || 0}px)`);
+  }).join('');
+  return `<div class="${cls}">${isCity ? CITY_BG : SEA_BG}<div class="scene-row">${cards}</div></div>`;
+}
+
 function squadsHtml(g) {
-  return g.teams.map(t => `<div class="squad"><h3>${esc(t.name)} <span class="muted">(${esc(t.formation)})</span></h3>
-    ${t.squad.length ? t.squad.map(p => `<span class="chip">${esc(p.name)} ${p.rating}</span>`).join('') : '<span class="muted">لسه ما عنده لاعبين</span>'}
+  const meta = modeMeta(g.category);
+  return g.teams.map(t => `<div class="squad"><h3>${esc(t.name)}</h3>
+    ${t.squad.length ? t.squad.map(p => `<span class="chip">${esc(p.name)} ${p.rating}</span>`).join('') : `<span class="muted">لسه ما عنده ${meta.countLabel}</span>`}
   </div>`).join('');
+}
+
+// ---------- Theme ----------
+function applyTheme(cat, poolId) {
+  if (cat && cat !== 'football') {
+    document.body.dataset.mode = cat;
+    delete document.body.dataset.pool;
+  } else if (poolId) {
+    document.body.dataset.pool = poolId;
+    delete document.body.dataset.mode;
+  } else {
+    delete document.body.dataset.pool;
+    delete document.body.dataset.mode;
+  }
 }
 
 // ---------- Home ----------
 function renderHome() {
+  applyTheme(null, null);
   stopPoll();
-  game = null; online = null; errorMsg = ''; joinScreen = false;
+  game = null; online = null; errorMsg = ''; joinScreen = false; joinPreview = null;
   app.innerHTML = `
+  <div class="home">
     <div class="logo">${ANA_LOGO}</div>
-    <h1>مزاد النجوم</h1>
-    <p class="tagline">كوّن تشكيلتك من خمسة لاعبين بالمزاد… والأقوى يفوز</p>
+    <p class="home-title">مزاد النجوم</p>
+    <p class="home-sub">سوم على النجم وكوّن فريقك أو مدينتك من خمسة، واللي يخسر المزاد ياخذ واحد عشوائي مجانًا</p>
     <div class="steps">
-      <div class="step"><div class="icon">${ICONS.formation}</div><div>اختر فريقك وتشكيلتك</div></div>
-      <div class="step"><div class="icon">${ICONS.gavel}</div><div>سوم على النجوم بميزانيتك</div></div>
-      <div class="step"><div class="icon">${ICONS.trophy}</div><div>الأقوى يفوز بالمباراة</div></div>
+      <div class="step"><span class="step-num">1</span><span class="step-icon">${ICONS.globe}</span><span>اختر الطور</span></div>
+      <div class="step"><span class="step-num">2</span><span class="step-icon">${ICONS.gavel}</span><span>سوم على النجم</span></div>
+      <div class="step"><span class="step-num">3</span><span class="step-icon">${ICONS.shirt}</span><span>كوّن فريقك ومدينتك</span></div>
     </div>
-    <button class="create-btn" onclick="chooseMode('online')">${ICONS.users}إنشاء لعبة مع صاحبك</button>
-    <button class="join-card" onclick="chooseJoin()">
-      <span class="icon">${ICONS.barcode}</span>
-      <span>الدخول بكود أو باركود<small>ادخل لعبة صاحبك بالكود</small></span>
-      <span class="chev">‹</span>
+    <button class="create-btn" onclick="renderFriend()">
+      <span class="btn-icon">${ICONS.users}</span>
+      <span class="btn-text">العب مع صديقك<small>كل واحد من جهازه: أنشئ غرفة أو ادخل بالباركود أو الكود</small></span>
+    </button>
+    <button class="menu-card locked-btn" onclick="lockedMode()" aria-label="العب ضد العالم، قريبًا">
+      <span class="btn-icon lock-icon">${ICONS.lock}</span>
+      <span class="btn-text">العب ضد العالم<small>أونلاين ضد لاعبين ما تعرفهم</small></span>
+      <span class="soon-badge">قريبًا</span>
     </button>
     <div class="mode-row">
-      <button class="mode-btn" onclick="chooseMode('same')"><span class="icon">${ICONS.phone}</span><br>نفس الجوال<small>لاعبان يتناوبون السوم من نفس الجوال</small></button>
-      <button class="mode-btn" onclick="chooseMode('computer')"><span class="icon">${ICONS.cpu}</span><br>ضد الكمبيوتر<small>العب لحالك الحين</small></button>
+      <button class="mode-card" onclick="chooseMode('same')">
+        <span class="btn-icon">${ICONS.phone}</span>
+        <span class="btn-text">نفس الجهاز<small>لاعبين يتناوبون على جهاز واحد</small></span>
+      </button>
+      <button class="mode-card" onclick="chooseMode('computer')">
+        <span class="btn-icon">${ICONS.cpu}</span>
+        <span class="btn-text">ضد الكمبيوتر<small>العب لحالك ضد الخصم الآلي</small></span>
+      </button>
     </div>
-    <div class="panel"><h2>كيف تفوز؟</h2>
-      <p>قوة تشكيلتك هي <b>متوسط طاقة لاعبينك الخمسة</b>. بعد خمس جولات مزاد تلعب التشكيلتان مباراة، و<b>الأقوى يفوز دائمًا</b> بدون حظ. كل ما كبر فرق القوة زادت أهداف الفائز، وإذا تساوت القوة تمامًا تنتهي 1-1. الفلوس المتبقية ما تأثر على الفوز، فاصرفها بحكمة على النجوم.</p>
-      <p class="muted">اللي يكسب السوم يدفع من ميزانيته، والثاني ياخذ لاعب عشوائي مجانًا.</p>
-    </div>`;
+    <details class="how">
+      <summary><span class="how-icon">${ICONS.trophy}</span> كيف تفوز؟</summary>
+      <p>قوتك هي <b>متوسط طاقة الخمسة</b> اللي جمعتهم، و<b>الأقوى يفوز دائمًا</b> بدون حظ. اللي يكسب السوم يدفع من فلوسه، والثاني ياخذ واحد عشوائي مجانًا. بعد 5 جولات مزاد تلعبون النتيجة.</p>
+    </details>
+  </div>`;
 }
-window.chooseMode = m => { mode = m; joinScreen = false; renderSetup(); };
-window.chooseJoin = () => { mode = 'online'; joinScreen = true; joinForm.code = joinCodePrefill.toUpperCase(); renderSetup(); };
+window.lockedMode = () => alert('قريبًا… طور الأونلاين ضد لاعبين من كل مكان');
+window.chooseMode = m => { mode = m; joinScreen = false; renderCategory(); };
+window.chooseJoin = () => {
+  mode = 'online'; joinScreen = true; joinPreview = null;
+  joinForm.code = joinCodePrefill.toUpperCase();
+  renderSetup();
+  if (joinForm.code.length === 8) fetchJoinPreview();
+};
+window.renderFriend = () => {
+  mode = 'online'; joinScreen = false; errorMsg = '';
+  app.innerHTML = `
+  <div class="home">
+    <p class="home-title" style="margin-top:26px">العب مع صديقك</p>
+    <p class="home-sub">أنشئ غرفة وخلّ صاحبك يدخلها، أو ادخل غرفة صاحبك بالكود أو الباركود</p>
+    <button class="create-btn" onclick="chooseMode('online')">
+      <span class="btn-icon">${ICONS.users}</span>
+      <span class="btn-text">إنشاء غرفة<small>تختار الطور والإعداد، ويطلع لك باركود وكود لصاحبك</small></span>
+    </button>
+    <button class="menu-card" onclick="chooseJoin()">
+      <span class="btn-icon">${ICONS.barcode}</span>
+      <span class="btn-text">الدخول بكود أو باركود<small>عندك كود من صاحبك؟ ادخل لعبته من هنا</small></span>
+    </button>
+    <p class="muted" style="margin-top:16px">عندك باركود صاحبك؟ امسحه بكاميرا جوالك وبيدخّلك غرفته على طول.</p>
+    <button class="ghost" onclick="renderHome()" style="width:100%">رجوع</button>
+  </div>`;
+};
+
+// ---------- Category ----------
+function renderCategory() {
+  applyTheme(null, null);
+  errorMsg = '';
+  const cards = [
+    { id: 'football', icon: ICONS.ball, title: 'كورة', sub: 'دوريات ونجوم وتشكيلة من خمسة لاعبين', cls: 'cat-football' },
+    { id: 'cities', icon: ICONS.city, title: 'مدن ومعالم', sub: 'ابنِ مدينتك من أشهر المعالم والأبراج', cls: 'cat-cities' },
+    { id: 'sea', icon: ICONS.wave, title: 'بحر', sub: 'مخلوقات وسفن وجزر لطاقمك', cls: 'cat-sea' },
+  ];
+  app.innerHTML = `
+    <h1>اختر طور اللعب</h1>
+    <p class="muted">نفس المزاد، بس اختر وش تسوم عليه</p>
+    <div class="category-list">${cards.map(c => `
+      <button class="category-card ${c.cls}" onclick="setCategory('${c.id}')">
+        <span class="btn-icon">${c.icon}</span>
+        <span class="btn-text">${c.title}<small>${c.sub}</small></span>
+      </button>`).join('')}
+    </div>
+    <button class="ghost" onclick="renderHome()">رجوع</button>`;
+}
+window.setCategory = c => {
+  category = c;
+  setup.pool = 'random';
+  renderSetup();
+};
 
 // ---------- Setup ----------
+const POOL_SHORT = { saudi:'السعودي', asia:'آسيا', europe:'أوروبا', england:'الإنجليزي', spain:'الإسباني', italy:'الإيطالي', germany:'الألماني', france:'الفرنسي', random:'عشوائي' };
+function formationPitch(f) {
+  const parts = f.split('-').map(Number);
+  const rows = [1, ...parts];
+  const W = 90, H = 64, dots = [];
+  rows.forEach((count, r) => {
+    const y = H - 9 - r * ((H - 18) / Math.max(1, rows.length - 1));
+    for (let i = 0; i < count; i++) {
+      const x = W * (i + 1) / (count + 1);
+      dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="${r === 0 ? '#f5c542' : '#ffffff'}" stroke="#0b3d22" stroke-width="1.2"/>`);
+    }
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect x="1" y="1" width="${W-2}" height="${H-2}" rx="6" fill="#159a4c"/><line x1="1" y1="${H/2}" x2="${W-1}" y2="${H/2}" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><circle cx="${W/2}" cy="${H/2}" r="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><rect x="${W/2-16}" y="1" width="32" height="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/><rect x="${W/2-16}" y="${H-10}" width="32" height="9" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/>${dots.join('')}</svg>`;
+}
+function formationGrid(idx) {
+  return `<div class="formation-grid">${L.FORMATIONS.map(f => `<button class="formation-btn ${setup.formations[idx] === f ? 'selected' : ''}" onclick="setFormation(${idx},'${f}')" aria-label="تشكيلة ${f}">${formationPitch(f)}<span class="formation-num">${f}</span></button>`).join('')}</div>`;
+}
+function sourceGrid() {
+  if (category === 'football') {
+    return `<div class="grid">${pools.map(p => `
+      <button class="pool-btn ${setup.pool === p.id ? 'selected' : ''}" onclick="setPool('${p.id}')">
+        <span class="pool-logo-box">${p.logo ? `<img src="${esc(p.logo)}" alt="" onerror="this.remove()">` : `<span class="pool-badge" style="background:${p.color}">${p.badge}</span>`}</span>
+        <span class="pool-name">${POOL_SHORT[p.id] || p.label}</span>
+      </button>`).join('')}</div>`;
+  }
+  const icon = category === 'cities' ? ICONS.city : ICONS.wave;
+  return `<div class="grid source-grid">${ITEMS.MODE_POOLS[category].map(p => `
+    <button class="pool-btn ${setup.pool === p.id ? 'selected' : ''}" onclick="setPool('${p.id}')">
+      <span class="source-icon">${icon}</span>
+      <span class="pool-name">${esc(p.label)}</span>
+    </button>`).join('')}</div>`;
+}
+
 function renderSetup() {
-  const joinOnly = mode === 'online' && (joinScreen || joinCodePrefill);
+  const joinOnly = mode === 'online' && joinScreen;
+  if (joinOnly) return renderJoin();
+  applyTheme(category, setup.pool);
+  const meta = modeMeta(category);
   const twoNames = mode === 'same';
+  const sourceTitle = category === 'football' ? 'الدوري' : category === 'cities' ? 'المعالم من وين؟' : 'وش تسوم عليه؟';
+  const nameLabel = i => twoNames ? (category === 'football' ? (i === 0 ? 'الفريق الأول' : 'الفريق الثاني') : (i === 0 ? 'الأول' : 'الثاني')) : meta.teamLabel;
   app.innerHTML = `
-    <h1>${joinOnly ? 'الدخول بكود أو باركود' : mode === 'online' ? 'إنشاء لعبة مع صاحبك' : mode === 'computer' ? 'ضد الكمبيوتر' : 'نفس الجوال'}</h1>
+    <h1>${mode === 'online' ? 'إنشاء غرفة' : mode === 'computer' ? 'ضد الكمبيوتر' : 'نفس الجهاز'} · ${esc(meta.label)}</h1>
     ${errorMsg ? `<p class="error">${esc(errorMsg)}</p>` : ''}
-    ${joinOnly ? `
-      <div class="panel"><h2>ادخل لعبة صاحبك</h2>
-        <label>كود الغرفة (8 حروف وأرقام)</label>
-        <input type="text" id="joinCode" maxlength="8" style="direction:ltr;letter-spacing:3px" value="${esc((joinForm.code || joinCodePrefill).toUpperCase())}" placeholder="XXXXXXXX">
-        <label>اسم فريقك</label>
-        <input type="text" id="joinName" maxlength="24" placeholder="اسم فريقك" value="${esc(joinForm.name)}">
-        <label>تشكيلتك</label>
-        <div class="chips" id="joinFormation">${L.FORMATIONS.map(f => `<button class="${setup.formations[1] === f ? 'selected' : ''}" onclick="setFormation(1,'${f}')">${f}</button>`).join('')}</div>
-        <p></p><button class="primary" onclick="joinRoom()">دخول اللعبة بالكود</button>
-        <p class="muted">أو امسح باركود صاحبك بكاميرا جوالك وبيفتح رابط الغرفة هنا على طول.</p>
-      </div>` : ''}
-    ${!joinOnly ? `
     <div class="panel">
-      <h2>الخطوة 1: اختر مصدر اللاعبين</h2>
-      <div class="grid">${pools.map(p => `
-        <button class="pool-btn ${setup.pool === p.id ? 'selected' : ''}" onclick="setPool('${p.id}')">
-          ${p.logo ? `<span class="pool-logo big"><img src="${esc(p.logo)}" alt="${esc(p.label)}" onerror="this.parentNode.remove()"></span>` : `<span class="pool-badge" style="background:${p.color}">${p.badge}</span>`}<br>${p.label}
-        </button>`).join('')}</div>
-      <h2>الخطوة 2: اسم ${twoNames ? 'الفريق الأول' : 'فريقك'} وتشكيلته</h2>
-      <input type="text" id="name0" maxlength="24" placeholder="اسم الفريق" value="${esc(setup.names[0])}">
-      <label>التشكيلة</label>
-      <div class="chips">${L.FORMATIONS.map(f => `<button class="${setup.formations[0] === f ? 'selected' : ''}" onclick="setFormation(0,'${f}')">${f}</button>`).join('')}</div>
-      ${twoNames ? `<h2>الخطوة 3: اسم الفريق الثاني وتشكيلته</h2>
-      <input type="text" id="name1" maxlength="24" placeholder="اسم الفريق الثاني" value="${esc(setup.names[1])}">
-      <label>التشكيلة</label>
-      <div class="chips">${L.FORMATIONS.map(f => `<button class="${setup.formations[1] === f ? 'selected' : ''}" onclick="setFormation(1,'${f}')">${f}</button>`).join('')}</div>` : ''}
-      <h2>الخطوة ${twoNames ? '4' : '3'}: الميزانية لكل فريق</h2>
+      <h2>1 · ${sourceTitle}</h2>
+      ${sourceGrid()}
+      <h2>2 · ${nameLabel(0)}</h2>
+      <input type="text" id="name0" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[0])}">
+      ${category === 'football' ? `<label>التشكيلة</label>${formationGrid(0)}` : ''}
+      ${twoNames ? `<h2>3 · ${nameLabel(1)}</h2>
+      <input type="text" id="name1" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(setup.names[1])}">
+      ${category === 'football' ? `<label>التشكيلة</label>${formationGrid(1)}` : ''}` : ''}
+      <h2>${twoNames ? '4' : '3'} · الميزانية</h2>
       <div class="chips">
         <button class="${setup.budget === 20 ? 'selected' : ''}" onclick="setBudget(20)">20 ريال</button>
         <button class="${setup.budget === 25 ? 'selected' : ''}" onclick="setBudget(25)">25 ريال</button>
       </div>
       <p></p>
       <button class="primary" onclick="startGame()">${mode === 'online' ? 'إنشاء الغرفة' : 'ابدأ المزاد'}</button>
-    </div>` : ''}
+    </div>
+    <button class="ghost" onclick="renderCategory()">رجوع</button>`;
+}
+
+function renderJoin() {
+  const cat = joinPreview ? joinPreview.category : null;
+  applyTheme(cat, joinPreview ? joinPreview.pool : null);
+  const meta = cat ? modeMeta(cat) : null;
+  app.innerHTML = `
+    <h1>الدخول بكود أو باركود</h1>
+    ${errorMsg ? `<p class="error">${esc(errorMsg)}</p>` : ''}
+    <div class="panel"><h2>ادخل لعبة صاحبك</h2>
+      <label>كود الغرفة (8 حروف وأرقام)</label>
+      <input type="text" id="joinCode" maxlength="8" style="direction:ltr;letter-spacing:3px" value="${esc((joinForm.code || joinCodePrefill).toUpperCase())}" placeholder="XXXXXXXX" oninput="joinCodeChanged(this.value)">
+      ${joinPreview ? `
+        <p class="status-pill">طور اللعب: <b>${esc(meta.label)}</b> · الميزانية ${joinPreview.budget} ريال</p>
+        <label>${esc(meta.teamLabel)}</label>
+        <input type="text" id="joinName" maxlength="24" placeholder="${esc(meta.teamLabel)}" value="${esc(joinForm.name)}">
+        ${cat === 'football' ? `<label>تشكيلتك</label>${formationGrid(1)}` : ''}
+        <p></p><button class="primary" onclick="joinRoom()">دخول اللعبة</button>`
+      : `<p></p><button class="primary" onclick="fetchJoinPreview()">التالي</button>`}
+      <p class="muted">أو امسح باركود صاحبك بكاميرا جوالك وبيفتح رابط الغرفة هنا على طول.</p>
+    </div>
     <button class="ghost" onclick="renderHome()">رجوع</button>`;
 }
+window.joinCodeChanged = v => {
+  joinForm.code = v.toUpperCase();
+  if (joinPreview && joinForm.code.length !== 8) { joinPreview = null; renderJoin(); }
+};
+window.fetchJoinPreview = async () => {
+  errorMsg = '';
+  const el = document.getElementById('joinCode');
+  const code = ((el && el.value) || joinForm.code || '').trim().toUpperCase();
+  joinForm.code = code;
+  if (code.length !== 8) { errorMsg = 'الكود 8 حروف وأرقام'; return renderJoin(); }
+  try {
+    joinPreview = await api(`/api/rooms/${code}/preview`, { body: {} });
+    category = joinPreview.category;
+  } catch (e) { errorMsg = e.message; joinPreview = null; }
+  renderJoin();
+};
+
 window.setPool = id => { saveSetupInputs(); setup.pool = id; renderSetup(); };
 window.setBudget = b => { saveSetupInputs(); setup.budget = b; renderSetup(); };
-window.setFormation = (i, f) => { saveSetupInputs(); setup.formations[i] = f; renderSetup(); };
+window.setFormation = (i, f) => {
+  saveSetupInputs(); setup.formations[i] = f;
+  if (mode === 'online' && joinScreen) renderJoin(); else renderSetup();
+};
 function saveSetupInputs() {
   const n0 = document.getElementById('name0'); if (n0) setup.names[0] = n0.value;
   const n1 = document.getElementById('name1'); if (n1) setup.names[1] = n1.value;
@@ -193,21 +443,23 @@ function saveSetupInputs() {
 
 // ---------- Local game ----------
 function startLocal() {
-  const pool = poolPlayers(setup.pool);
+  const defaults = category === 'football' ? ['فريقي', mode === 'computer' ? 'الكمبيوتر' : 'الفريق الثاني']
+    : category === 'cities' ? ['مدينتي', mode === 'computer' ? 'مدينة الكمبيوتر' : 'المدينة الثانية']
+    : ['سفينتي', mode === 'computer' ? 'سفينة الكمبيوتر' : 'السفينة الثانية'];
   game = {
-    pool: setup.pool, budget: setup.budget, phase: 'auction', round: 1,
+    category, pool: setup.pool, budget: setup.budget, phase: 'auction', round: 1,
     turn: 0, currentBid: 0, highBidder: null, star: null, usedIds: [],
     lastRound: null, result: null,
     teams: [0, 1].map(i => ({
-      name: (setup.names[i] || '').trim() || (i === 0 ? 'فريقي' : (mode === 'computer' ? 'الكمبيوتر' : 'الفريق الثاني')),
+      name: (setup.names[i] || '').trim() || defaults[i],
       formation: setup.formations[i], money: setup.budget, spent: 0, squad: [],
     })),
   };
-  localStartRound(pool);
+  localStartRound();
   renderGame();
 }
-function localStartRound(pool) {
-  pool = pool || poolPlayers(game.pool);
+function localStartRound() {
+  const pool = itemsFor(game.category, game.pool);
   const star = L.pickStar(pool, new Set(game.usedIds));
   game.star = star; game.usedIds.push(star.id);
   game.currentBid = 0; game.highBidder = null;
@@ -216,7 +468,7 @@ function localStartRound(pool) {
   maybeComputerTurn();
 }
 function localFinishRound(buyer, price) {
-  const pool = poolPlayers(game.pool);
+  const pool = itemsFor(game.category, game.pool);
   const free = L.pickRandomFree(pool, new Set(game.usedIds));
   const freeTo = 1 - buyer;
   const paid = Math.min(price, game.teams[buyer].money);
@@ -253,27 +505,28 @@ window.startGame = async () => {
   saveSetupInputs(); errorMsg = '';
   if (mode !== 'online') return startLocal();
   try {
-    const data = await api('/api/rooms', { body: { name: setup.names[0], formation: setup.formations[0], pool: setup.pool, budget: setup.budget } });
+    const data = await api('/api/rooms', { body: { name: setup.names[0], formation: setup.formations[0], category, pool: setup.pool, budget: setup.budget } });
     online = { code: data.code, token: data.token, poll: null };
     localStorage.setItem('ana-token-' + data.code, data.token);
-    game = data.room; game.you = 0;
+    game = data.room;
     renderGame(); startPoll();
   } catch (e) { errorMsg = e.message; renderSetup(); }
 };
 window.joinRoom = async () => {
   errorMsg = '';
-  const code = (document.getElementById('joinCode').value || '').trim().toUpperCase();
-  const name = document.getElementById('joinName').value;
+  const code = joinForm.code.trim().toUpperCase();
+  const nameEl = document.getElementById('joinName');
+  const name = nameEl ? nameEl.value : joinForm.name;
   joinForm = { code, name };
-  if (code.length !== 8) { errorMsg = 'الكود 8 حروف وأرقام'; joinScreen = true; return renderSetup(); }
   try {
     const data = await api(`/api/rooms/${code}/join`, { body: { name, formation: setup.formations[1] } });
     online = { code: data.code, token: data.token, poll: null };
     localStorage.setItem('ana-token-' + data.code, data.token);
-    game = data.room; game.you = 1;
+    game = data.room;
+    category = game.category;
     history.replaceState(null, '', location.pathname);
     renderGame(); startPoll();
-  } catch (e) { errorMsg = e.message; joinCodePrefill = code; joinScreen = true; renderSetup(); }
+  } catch (e) { errorMsg = e.message; renderJoin(); }
 };
 function startPoll() {
   stopPoll();
@@ -331,6 +584,7 @@ window.copyInvite = async () => {
 function renderGame() {
   const g = game;
   if (!g) return renderHome();
+  applyTheme(g.category, g.pool);
   if (g.phase === 'waiting') return renderWaiting(g);
   if (g.phase === 'roundEnd') return renderRoundEnd(g);
   if (g.phase === 'finished') return renderResult(g);
@@ -340,7 +594,7 @@ function renderWaiting(g) {
   const link = `${location.origin}${location.pathname}?room=${online.code}`;
   app.innerHTML = `
     <h1>غرفتك جاهزة</h1>
-    <p class="muted">خلّ صاحبك يمسح الباركود بكاميرا جواله، أو يفتح رابط الدخول، أو يكتب الكود في اللعبة</p>
+    <p class="muted">طور اللعب: <b>${esc(modeMeta(g.category).label)}</b> · خلّ صاحبك يمسح الباركود بكاميرا جواله، أو يفتح رابط الدخول، أو يكتب الكود في اللعبة</p>
     <div class="code-big">${esc(online.code)}</div>
     <div id="qr"></div>
     <button class="primary" onclick="copyInvite()">نسخ رابط الدخول</button>
@@ -363,16 +617,15 @@ function renderAuction(g) {
     ${moneyBar(g)}
     ${poolBanner(g)}
     <h1>الجولة ${g.round} من 5</h1>
-    ${playerCard(g.star)}
-    <p class="turn-banner">${g.currentBid
-      ? `أعلى سومة ${g.currentBid} ريال من ${esc(g.teams[g.highBidder].name)}`
-      : 'لسه ما أحد سام'}<br>
-      ${mine ? `دورك يا ${esc(turnTeam.name)}` : `ننتظر ${esc(turnTeam.name)} يسوم…`}</p>
+    ${itemCard(g.star)}
+    <p class="status-pill">${g.currentBid
+      ? `أعلى سومة <b>${g.currentBid} ريال</b> من ${esc(g.teams[g.highBidder].name)}`
+      : 'لسه ما أحد سام'} · ${mine ? `دورك يا ${esc(turnTeam.name)}` : `ننتظر ${esc(turnTeam.name)}`}</p>
     ${mine ? `
     <div class="bidrow">${deltas.map(d => {
       const amount = g.currentBid + d;
       const left = turnTeam.money - amount;
-      return `<button ${left < 0 ? 'disabled' : ''} onclick="doBid(${d})">سوم ${amount}<small>يبقى لك ${left} ريال لو كسبت</small></button>`;
+      return `<button ${left < 0 ? 'disabled' : ''} onclick="doBid(${d})"><span class="bid-amount">سوم ${amount}</span><small>يبقى لك ${left} ريال</small></button>`;
     }).join('')}</div>
     <button class="pass" onclick="doPass()">${g.highBidder === null ? 'ما أبيه، خله لصاحبي' : 'انسحب، خله ياخذه'}</button>`
     : '<div class="spinner"></div>'}
@@ -380,13 +633,14 @@ function renderAuction(g) {
 }
 function renderRoundEnd(g) {
   const lr = g.lastRound;
+  const meta = modeMeta(g.category);
   app.innerHTML = `
     ${moneyBar(g)}
     ${poolBanner(g)}
     <h1>نهاية الجولة ${g.round}</h1>
     <div class="two">
-      ${playerCard(lr.bought, `<div class="price">اشتراه ${esc(g.teams[lr.buyer].name)} بـ ${lr.price} ريال</div>`)}
-      ${playerCard(lr.free, `<div class="price">لاعب عشوائي مجانًا لـ ${esc(g.teams[lr.freeTo].name)}</div>`)}
+      ${itemCard(lr.bought, `<div class="price">اشتراه ${esc(g.teams[lr.buyer].name)} بـ ${lr.price} ريال</div>`)}
+      ${itemCard(lr.free, `<div class="price">${meta.noun} عشوائي مجانًا لـ ${esc(g.teams[lr.freeTo].name)}</div>`)}
     </div>
     <p></p>
     <button class="primary" onclick="doNext()">${g.round >= 5 ? 'شوف النتيجة' : 'الجولة اللي بعدها'}</button>
@@ -394,25 +648,27 @@ function renderRoundEnd(g) {
 }
 function renderResult(g) {
   const r = g.result;
+  const meta = modeMeta(g.category);
   const winnerName = r.winner === null ? null : g.teams[r.winner].name;
+  const strengthWord = g.category === 'football' ? 'قوة التشكيلة' : g.category === 'cities' ? 'قوة المدينة' : 'قوة السفينة';
   app.innerHTML = `
     <h1>النتيجة النهائية</h1>
     <div class="two">${g.teams.map((t, i) => `
       <div class="result-card ${r.winner === i ? 'winner' : ''}">
-        <div class="tname" style="font-weight:900;font-size:19px">${esc(t.name)}</div>
+        <div class="tname">${esc(t.name)}</div>
         <div class="goals">${i === 0 ? r.goalsA : r.goalsB}</div>
-        <div>قوة التشكيلة: <b>${i === 0 ? r.strengthA : r.strengthB}</b></div>
+        <div>${strengthWord}: <b>${i === 0 ? r.strengthA : r.strengthB}</b></div>
         <div class="muted">بقي معه ${t.money} ريال</div>
         ${r.winner === i ? '<div class="badge">★ الفائز</div>' : ''}
       </div>`).join('')}</div>
     <div class="panel"><h2>ليش ${winnerName ? 'فاز ' + esc(winnerName) : 'تعادلوا'}؟</h2>
       <p>${r.winner === null
-        ? `قوة التشكيلتين متساوية تمامًا (${r.strengthA})، فانتهت المباراة تعادل 1-1.`
-        : `قوة تشكيلة ${esc(winnerName)} (${r.winner === 0 ? r.strengthA : r.strengthB}) أعلى من قوة ${esc(g.teams[1 - r.winner].name)} (${r.winner === 0 ? r.strengthB : r.strengthA})، والأقوى يفوز دائمًا بدون حظ. الأهداف تزيد كل ما كبر فرق القوة.`}</p>
+        ? `${strengthWord} عند الاثنين متساوية تمامًا (${r.strengthA})، فانتهت النتيجة تعادل 1-1.`
+        : `${strengthWord} ${esc(winnerName)} (${r.winner === 0 ? r.strengthA : r.strengthB}) أعلى من ${esc(g.teams[1 - r.winner].name)} (${r.winner === 0 ? r.strengthB : r.strengthA})، والأقوى يفوز دائمًا بدون حظ. النقاط تزيد كل ما كبر فرق القوة.`}</p>
     </div>
-    ${g.teams.map(t => `<h2 style="text-align:center">${esc(t.name)} (${esc(t.formation)})</h2>${pitch(t)}`).join('')}
+    ${g.teams.map(t => `<h2 style="text-align:center">${esc(t.name)}${g.category === 'football' ? ` <span class="muted">(${esc(t.formation)})</span>` : ''}</h2>${scene(g, t)}`).join('')}
     <button class="primary" onclick="renderHome()">العب مرة ثانية</button>`;
 }
 
 renderHome();
-if (joinCodePrefill) { mode = 'online'; joinScreen = true; joinForm.code = joinCodePrefill.toUpperCase(); renderSetup(); }
+if (joinCodePrefill) { mode = 'online'; joinScreen = true; joinForm.code = joinCodePrefill.toUpperCase(); renderJoin(); fetchJoinPreview(); }
