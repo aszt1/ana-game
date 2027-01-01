@@ -82,6 +82,8 @@ function roomView(room, viewerIdx) {
     code: room.code,
     category: room.category || 'football',
     pool: room.pool,
+    formation: room.formation || (room.teams[0] && room.teams[0].formation) || '1-2-1',
+    roundPos: room.roundPos || null,
     budget: room.budget,
     phase: room.phase, // waiting | auction | roundEnd | finished
     round: room.round,
@@ -96,6 +98,7 @@ function roomView(room, viewerIdx) {
       buyer: room.lastRound.buyer,
       free: publicPlayer(playerById(room.lastRound.freeId)),
       freeTo: room.lastRound.freeTo,
+      pos: room.lastRound.pos || null,
     } : null,
     result: room.result,
     teams: room.teams.map(t => ({
@@ -115,7 +118,13 @@ function newTeam(setup, budget) {
 function startRound(room) {
   const pool = roomPoolItems(room);
   const used = new Set(room.usedIds);
-  const star = logic.pickStar(pool, used);
+  // Football: both teams share the host's formation and each round is locked
+  // to one position (attack -> goalkeeper). Cities/sea stay position-free.
+  room.roundPos = room.category === 'football'
+    ? logic.roundPosition(room.formation, room.round) : null;
+  const star = room.roundPos
+    ? logic.pickStarForPosition(pool, players, used, room.roundPos)
+    : logic.pickStar(pool, used);
   room.starId = star.id;
   room.usedIds.push(star.id);
   room.currentBid = 0;
@@ -126,14 +135,16 @@ function startRound(room) {
 function finishRound(room, buyerIdx, price) {
   const pool = roomPoolItems(room);
   const used = new Set(room.usedIds);
-  const free = logic.pickRandomFree(pool, used);
+  const free = room.roundPos
+    ? logic.pickRandomFreeForPosition(pool, players, used, room.roundPos)
+    : logic.pickRandomFree(pool, used);
   const freeTo = 1 - buyerIdx;
   const buyer = room.teams[buyerIdx];
   const paid = Math.min(price, buyer.money);
   buyer.money -= paid; buyer.spent += paid;
   buyer.squad.push(room.starId);
   if (free) { room.teams[freeTo].squad.push(free.id); room.usedIds.push(free.id); }
-  room.lastRound = { boughtId: room.starId, price: paid, buyer: buyerIdx, freeId: free ? free.id : null, freeTo };
+  room.lastRound = { boughtId: room.starId, price: paid, buyer: buyerIdx, freeId: free ? free.id : null, freeTo, pos: room.roundPos || null };
   room.phase = 'roundEnd';
   if (room.round >= 5) {
     const a = room.teams[0].squad.map(playerById);
@@ -222,11 +233,14 @@ async function handleApi(req, res, url) {
     const token = makeToken();
     const host = newTeam(body, budget);
     host.tokenHash = hashToken(token);
+    // One shared formation for both teams: the host picks it, the guest
+    // automatically plays the same formation.
+    const formation = host.formation;
     const room = {
-      code, category, pool, budget, phase: 'waiting', round: 1, turn: 0,
+      code, category, pool, budget, formation, roundPos: null, phase: 'waiting', round: 1, turn: 0,
       currentBid: 0, highBidder: null, starId: null, usedIds: [],
       lastRound: null, result: null, createdAt: Date.now(), finishedAt: null,
-      teams: [host, newTeam({ name: '', formation: '1-2-1' }, budget)],
+      teams: [host, newTeam({ name: '', formation }, budget)],
     };
     rooms.set(code, room); saveRooms();
     return sendJson(res, 201, { code, token, room: roomView(room, 0) });
@@ -242,7 +256,7 @@ async function handleApi(req, res, url) {
     if (rateLimited(req.socket.remoteAddress || 'unknown')) return sendJson(res, 429, { error: 'محاولات كثيرة، انتظر شوي' });
     if (!room) return sendJson(res, 404, { error: 'ما لقينا غرفة بهذا الكود' });
     if (room.phase !== 'waiting') return sendJson(res, 409, { error: 'الغرفة بدأت أو امتلأت' });
-    return sendJson(res, 200, { category: room.category || 'football', pool: room.pool, budget: room.budget });
+    return sendJson(res, 200, { category: room.category || 'football', pool: room.pool, budget: room.budget, formation: room.formation || room.teams[0].formation });
   }
 
   // POST /api/rooms/:code/join — only while waiting for the second player.
@@ -253,7 +267,8 @@ async function handleApi(req, res, url) {
     const body = await readBody(req).catch(() => null);
     if (!body) return sendJson(res, 400, { error: 'bad request' });
     const token = makeToken();
-    const guest = newTeam(body, room.budget);
+    // Guest always gets the host's formation, whatever they sent.
+    const guest = newTeam({ ...body, formation: room.formation || room.teams[0].formation }, room.budget);
     guest.tokenHash = hashToken(token);
     room.teams[1] = guest;
     startRound(room);
