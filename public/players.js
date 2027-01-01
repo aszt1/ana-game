@@ -675,7 +675,7 @@
     { id: 'england', label: 'الدوري الإنجليزي', badge: 'EN', color: '#5b21b6', logo: 'https://thumb.wikimedia.org/wikipedia/en/thumb/f/f2/Premier_League_Logo.svg/330px-Premier_League_Logo.svg.png' },
     { id: 'spain',   label: 'الدوري الإسباني', badge: 'ES', color: '#c2410c', logo: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/LaLiga_EA_Sports_2023_Vertical_Logo.svg/330px-LaLiga_EA_Sports_2023_Vertical_Logo.svg.png' },
     { id: 'italy',   label: 'الدوري الإيطالي', badge: 'IT', color: '#0369a1', logo: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Serie_A_logo_2022.svg/330px-Serie_A_logo_2022.svg.png' },
-    { id: 'germany', label: 'الدوري الألماني', badge: 'DE', color: '#b91c1c', logo: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Bundesliga_logo.svg/330px-Bundesliga_logo.svg.png' },
+    { id: 'germany', label: 'الدوري الألماني', badge: 'DE', color: '#b91c1c', logo: 'https://thumb.wikimedia.org/wikipedia/en/thumb/d/df/Bundesliga_logo_(2017).svg/330px-Bundesliga_logo_(2017).svg.png' },
     { id: 'france',  label: 'الدوري الفرنسي', badge: 'FR', color: '#0e7490', logo: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Logo_Ligue_1_McDonald%27s_2024.svg/330px-Logo_Ligue_1_McDonald%27s_2024.svg.png' },
     { id: 'random',  label: 'عشوائي',          badge: '؟',  color: '#374151', logo: null },
   ];
