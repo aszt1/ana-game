@@ -108,17 +108,17 @@ function roomView(room, viewerIdx) {
   };
 }
 
-function newTeam(setup, budget) {
+function newTeam(setup, budget, formation) {
   return {
     name: String(setup.name || 'فريق').slice(0, 24),
-    formation: logic.FORMATIONS.includes(setup.formation) ? setup.formation : '1-2-1',
+    formation: formation || '1-2-1',
     money: budget, spent: 0, squad: [], tokenHash: null,
   };
 }
 function startRound(room) {
   const pool = roomPoolItems(room);
   const used = new Set(room.usedIds);
-  // Football: both teams share the host's formation and each round is locked
+  // Football: both teams share the room's random formation and each round is locked
   // to one position (attack -> goalkeeper). Cities/sea stay position-free.
   room.roundPos = room.category === 'football'
     ? logic.roundPosition(room.formation, room.round) : null;
@@ -231,16 +231,17 @@ async function handleApi(req, res, url) {
     const pool = MODE_POOLS[category].includes(body.pool) ? body.pool : 'random';
     const code = makeCode();
     const token = makeToken();
-    const host = newTeam(body, budget);
+    // One shared formation picked by the room host; both teams play on it
+    // and the guest cannot change it. (Random formation is reserved for
+    // the future online tournament / play-vs-stranger mode.)
+    const formation = logic.FORMATIONS.includes(body.formation) ? body.formation : '1-2-1';
+    const host = newTeam(body, budget, formation);
     host.tokenHash = hashToken(token);
-    // One shared formation for both teams: the host picks it, the guest
-    // automatically plays the same formation.
-    const formation = host.formation;
     const room = {
       code, category, pool, budget, formation, roundPos: null, phase: 'waiting', round: 1, turn: 0,
       currentBid: 0, highBidder: null, starId: null, usedIds: [],
       lastRound: null, result: null, createdAt: Date.now(), finishedAt: null,
-      teams: [host, newTeam({ name: '', formation }, budget)],
+      teams: [host, newTeam({ name: '' }, budget, formation)],
     };
     rooms.set(code, room); saveRooms();
     return sendJson(res, 201, { code, token, room: roomView(room, 0) });
@@ -267,8 +268,8 @@ async function handleApi(req, res, url) {
     const body = await readBody(req).catch(() => null);
     if (!body) return sendJson(res, 400, { error: 'bad request' });
     const token = makeToken();
-    // Guest always gets the host's formation, whatever they sent.
-    const guest = newTeam({ ...body, formation: room.formation || room.teams[0].formation }, room.budget);
+    // Guest always gets the host's shared formation, whatever they sent.
+    const guest = newTeam(body, room.budget, room.formation || room.teams[0].formation);
     guest.tokenHash = hashToken(token);
     room.teams[1] = guest;
     startRound(room);
